@@ -14,7 +14,7 @@ import { ConfigPage } from "./pages/Config.tsx";
 
 import { Spinner } from "./components/spinner.tsx";
 import { OrderNotifier } from "./components/order-notification";
-import NotFound from "./pages/NotFound.tsx";
+import ReceivingPage from "./pages/ReceivingPage.tsx";
 
 const ProductEditor = lazy(() => import("./pages/ProductEditor.tsx"));
 const PriceChanger = lazy(() => import("./pages/PriceChanger.tsx"));
@@ -115,6 +115,7 @@ createRoot(document.getElementById("root")!).render(
 							</Suspense>
 						)}
 					/>
+					<Route path="/receiving" component={ReceivingPage} />
 					<Route path="*" component={NotFound} />
 				</Switch>
 			</SWRConfig>
