@@ -28,6 +28,9 @@ const PlaceChangeSuggestionReport = lazy(
 const IncomeDocumentHelper = lazy(
 	() => import("./pages/IncomeDocumentHelper.tsx"),
 );
+const SplitDocumentHelper = lazy(
+	() => import("./pages/SplitDocumentHelper.tsx"),
+);
 const ScannerPage = lazy(() => import("./pages/ScannerPage.tsx"));
 const MobilePos = lazy(() => import("./pages/MobilePos.tsx"));
 const PriceTagsPage = lazy(() => import("./pages/PriceTags.tsx"));
@@ -77,6 +80,14 @@ createRoot(document.getElementById("root")!).render(
 						path="/document-helper/income"
 						component={IncomeDocumentHelper}
 						nest
+					/>
+					<Route
+						path="/document-helper/split"
+						component={() => (
+							<Suspense fallback={<Spinner size={40} />}>
+								<SplitDocumentHelper />
+							</Suspense>
+						)}
 					/>
 					<Route
 						path="/product-editor"

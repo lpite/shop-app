@@ -4,6 +4,7 @@ import {
 	MapPin,
 	Package,
 	Printer,
+	Scissors,
 	Tag,
 } from "lucide-react";
 import { Link } from "wouter";
@@ -26,6 +27,12 @@ const items = [
 		icon: ArrowRightLeft,
 		title: "Поради переміщення товару",
 		accent: "bg-violet-100 text-violet-700",
+	},
+	{
+		to: "/document-helper/split",
+		icon: Scissors,
+		title: "Розділення документа",
+		accent: "bg-indigo-100 text-indigo-700",
 	},
 	{
 		to: "/",
