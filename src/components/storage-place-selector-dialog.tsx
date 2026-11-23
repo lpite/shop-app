@@ -12,6 +12,10 @@ type StoragePlaceSelectorDialogProps = {
 	place: string | null;
 };
 
+function sortPlaces(a: StorageCell, b: StorageCell) {
+	return a.Description.localeCompare(b.Description);
+}
+
 export function StoragePlaceSelectorDialog({
 	title,
 	setPlace,
@@ -104,6 +108,7 @@ export function StoragePlaceSelectorDialog({
 						) : null}
 						{places
 							?.filter((el) => el.Parent_Key === path[0])
+							.sort(sortPlaces)
 							.map((item) => (
 								<button
 									key={item.Ref_Key + title}

@@ -82,17 +82,6 @@ export default function PhotoStudio() {
 					show={showAddPhotosDialog}
 					setShow={setShowAddPhotosDialog}
 				/>
-				{/*<select
-					className="px-2 rounded-lg cursor-pointer"
-					onChange={(e) => setFilterStatus(e.target.value)}
-				>
-					<option>-</option>
-					{photoStatuses.map((status) => (
-						<option key={status} value={status}>
-							{status}
-						</option>
-					))}
-				</select>*/}
 				<input value={filter} onChange={(e) => setFilter(e.target.value)} />
 				<button
 					className="border size-10 flex items-center justify-center rounded-lg hover:shadow-sm"
