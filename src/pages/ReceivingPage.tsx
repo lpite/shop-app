@@ -1,239 +1,573 @@
+import { useEffect, useState } from "react";
 import useSWR from "swr";
-import { fetcher } from "../utils/fetcher";
-import { Product } from "../types/product";
-import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
-import { getBarcodeProductLinks } from "../api/odata";
-import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { create } from "zustand";
-
-type ReceivingStore = {
-	popup: boolean;
-	popupState: {
-		oldQuantity: number;
-		newQuantity: number;
-		type: "income" | "current";
-	};
-	corrections: {
-		ref: string;
-		type: "income" | "current";
-		quantity: number;
-	}[];
-	doneRows: number;
-};
-
-const useReceivingStore = create<ReceivingStore>()((s) => ({
-	popup: false,
-	corrections: [],
-	popupState: {
-		newQuantity: 0,
-		oldQuantity: 0,
-		type: "income",
-	},
-	doneRows: 0,
-}));
-
-const setShowPopup = (v: boolean) => useReceivingStore.setState({ popup: v });
+import { toast } from "sonner";
+import {
+	receivingApi,
+	type IncomeDocumentRow,
+	type ReceivingCatalogProduct,
+} from "../api/receiving";
+import { getBarcodeProductLinks } from "../api/odata";
+import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
+import {
+	useReceivingStore,
+	type ReceivingPopupType,
+	type ReceivingRowStatus,
+} from "../stores/receiving-store";
+import { Spinner } from "../components/spinner";
 
 export default function ReceivingPage() {
-	// const [showPopup, setShowPopup] = useState(false);
-	const { data: document } = useSWR("document/1", () =>
-		fetcher({
-			method: "GET",
-			url: "/shop/odata/standard.odata/Document_ПоступлениеТоваровУслуг?$format=json&$top=1&$orderby=Date desc",
-		}).then((r) => r.value[0]),
+	const {
+		selectedDocumentId,
+		selectDocument,
+		statusByDocument,
+		lastScannedProductIds,
+		setLastScanned,
+		resetDocument,
+	} = useReceivingStore();
+
+	const { data: documents, isLoading: isLoadingDocuments } = useSWR(
+		"receiving/documents",
+		receivingApi.getIncomeDocuments,
 	);
 
-	const { data: products } = useSWR("/app/product", () =>
-		fetcher<Product[]>({
-			url: "/shop/hs/app/product/",
-			method: "GET",
-		}),
+	useEffect(() => {
+		if (!documents?.length) return;
+		if (
+			!selectedDocumentId ||
+			!documents.some((d) => d.id === selectedDocumentId)
+		) {
+			selectDocument(documents[0].id);
+		}
+	}, [documents, selectedDocumentId, selectDocument]);
+
+	const { data: incomeDocument, isLoading: isLoadingDocument } = useSWR(
+		selectedDocumentId ? `receiving/document/${selectedDocumentId}` : null,
+		() => receivingApi.getIncomeDocument(selectedDocumentId),
 	);
 
-	const [barcodeProducts, setBarcodeProducts] = useState<string[]>([]);
+	const { data: catalog, isLoading: isLoadingCatalog } = useSWR(
+		"receiving/catalog",
+		receivingApi.getReceivingProducts,
+	);
 
-	useBarcodeScanner(async (barcode) => {
-		const barcodeProducts = await getBarcodeProductLinks(barcode);
-		setBarcodeProducts(barcodeProducts.map((el) => el.Номенклатура_Key));
+	const catalogById = new Map((catalog ?? []).map((p) => [p.id, p]));
+
+	const [tab, setTab] = useState<"current" | "summary">("current");
+
+	function switchTab(next: "current" | "summary") {
+		setTab(next);
+		globalThis.scrollTo?.({ top: 0 });
+	}
+
+	useBarcodeScanner({
+		onScanEnd: async (barcode) => {
+			try {
+				const links = await getBarcodeProductLinks(barcode);
+				const productIds = links.map((el) => el.Номенклатура_Key);
+				setLastScanned(productIds);
+				const rows = (incomeDocument?.products ?? []).filter((row) =>
+					productIds.includes(row.productId),
+				);
+				if (rows.length > 0) {
+					if (tab !== "current") setTab("current");
+					globalThis.document
+						.getElementById(`recv-${rows[0].line}`)
+						?.scrollIntoView({ block: "center", behavior: "smooth" });
+				} else {
+					toast.warning("Товар зі штрихкодом не знайдено в документі");
+				}
+			} catch {
+				toast.error("Помилка пошуку штрихкоду");
+			}
+		},
 	});
 
-	const { doneRows } = useReceivingStore();
+	const statuses = selectedDocumentId
+		? statusByDocument[selectedDocumentId] ?? {}
+		: {};
+	const rows = incomeDocument?.products ?? [];
+	const doneCount = rows.filter(
+		(row) => (statuses[row.line]?.state ?? "pending") !== "pending",
+	).length;
+	const isComplete = rows.length > 0 && doneCount === rows.length;
+	const flaggedCount = rows.filter((row) => {
+		const entry = statuses[row.line];
+		const s = entry?.state;
+		return (
+			s === "income_issue" ||
+			s === "stock_issue" ||
+			s === "both_issues" ||
+			entry?.actualIncome !== undefined ||
+			entry?.actualStock !== undefined
+		);
+	}).length;
 
 	return (
-		<main className="px-2 pt-12">
-			<QuantityChangePopup
-				label="Зміна кількості надходження"
-				oldValue={0}
-				setNewValue={(v) => console.log(v)}
-			/>
-			<div className="fixed top-0 left-0 bg-gray-100 flex gap-2 w-full p-2 border-b-2">
-				<h1>Приймання</h1>
-				<span>{document?.Date}</span>
-				<span>Зроблено: {doneRows}</span>
+		<main className="mx-auto flex w-full max-w-[1300px] flex-col gap-3 p-2 pb-24">
+			<div className="sticky top-0 z-10 flex flex-col gap-2 border-b-2 bg-gray-100 p-2">
+				<div className="flex items-center gap-2">
+					<h1 className="font-semibold">Приймання</h1>
+					<span className="text-sm text-slate-600">
+						{doneCount}/{rows.length}
+						{flaggedCount > 0 && ` • проблем: ${flaggedCount}`}
+					</span>
+					{selectedDocumentId && (
+						<button
+							className="ml-auto rounded-lg border px-2 py-1 text-sm"
+							onClick={() => {
+								if (confirm("Скинути прогрес по документу?")) {
+									resetDocument(selectedDocumentId);
+								}
+							}}
+						>
+							Скинути
+						</button>
+					)}
+				</div>
+				<label className="flex flex-col gap-1">
+					<span className="text-sm font-medium text-slate-600">Документ</span>
+					<select
+						className="rounded-lg border-2 bg-white px-3 py-2 disabled:bg-gray-200"
+						value={selectedDocumentId}
+						onChange={(e) => selectDocument(e.target.value)}
+						disabled={isLoadingDocuments}
+					>
+						<option value="">Оберіть документ</option>
+						{documents?.map((d) => (
+							<option key={d.id} value={d.id}>
+								{new Date(d.date).toLocaleString("uk-UA")} — {d.sum}
+							</option>
+						))}
+					</select>
+				</label>
 			</div>
-			{document?.Товары.map((row: unknown) => (
-				<ProductCard
-					key={row.Номенклатура_Key}
-					row={row}
-					products={products}
-					barcodeProducts={barcodeProducts}
+
+			{(isLoadingDocument || isLoadingCatalog) && <Spinner size={40} />}
+
+			{tab === "current" &&
+				incomeDocument &&
+				rows.map((row) => (
+					<ProductCard
+						key={row.line}
+						row={row}
+						catalogProduct={catalogById.get(row.productId)}
+						status={statuses[row.line]?.state ?? "pending"}
+						correction={statuses[row.line]}
+						highlighted={lastScannedProductIds.includes(row.productId)}
+					/>
+				))}
+
+			{tab === "summary" && incomeDocument && rows.length > 0 && (
+				<FinalSummary
+					rows={rows}
+					statuses={statuses}
+					catalogById={catalogById}
+					isComplete={isComplete}
+					documentId={selectedDocumentId}
+					existingComment={incomeDocument.comment}
 				/>
-			))}
+			)}
+
+			<nav className="fixed bottom-0 left-0 z-10 flex w-full gap-2 border-t-2 bg-white p-2">
+				<button
+					onClick={() => switchTab("current")}
+					className={`flex-1 rounded-lg py-3 font-semibold ${tab === "current" ? "bg-sky-500 text-white" : "bg-slate-100"}`}
+				>
+					Поточні ({rows.length - doneCount})
+				</button>
+				<button
+					onClick={() => switchTab("summary")}
+					className={`flex-1 rounded-lg py-3 font-semibold ${tab === "summary" ? "bg-sky-500 text-white" : "bg-slate-100"}`}
+				>
+					Підсумок
+					{flaggedCount > 0 ? ` (${flaggedCount})` : ""}
+				</button>
+			</nav>
+
+			<QuantityChangePopup />
 		</main>
 	);
 }
 
 type ProductCardProps = {
-	row: any;
-	products: any;
-	barcodeProducts: any;
+	row: IncomeDocumentRow;
+	catalogProduct:
+		| {
+				code: string;
+				searchCode: string;
+				name: string;
+				stock: number;
+				place1: string;
+				place2: string;
+				place3: string;
+		  }
+		| undefined;
+	status: "pending" | "done" | "income_issue" | "stock_issue" | "both_issues";
+	correction?: { actualIncome?: number; actualStock?: number };
+	highlighted: boolean;
 };
 
-function ProductCard({ row, products, barcodeProducts }: ProductCardProps) {
-	const product = products?.find(
-		(el: { ref: any }) => el.ref === row.Номенклатура_Key,
-	);
-	const [done, setDone] = useState(false);
-	function openPopup(type: "income" | "current") {
-		setShowPopup(true);
-		useReceivingStore.setState({
-			popupState: {
-				newQuantity: product?.quantity,
-				oldQuantity: product?.quantity,
-				type: type,
-			},
+function ProductCard({
+	row,
+	catalogProduct,
+	status,
+	correction,
+	highlighted,
+}: ProductCardProps) {
+	const { selectedDocumentId, markDone, reopenRow, openPopup } =
+		useReceivingStore();
+
+	const isDone = status !== "pending";
+	const stockBefore = catalogProduct
+		? catalogProduct.stock - row.quantity
+		: null;
+
+	function handleProblem(type: ReceivingPopupType) {
+		const fallback = type === "income" ? row.quantity : stockBefore ?? 0;
+		const saved =
+			type === "income" ? correction?.actualIncome : correction?.actualStock;
+		const quantity = saved ?? fallback;
+		openPopup({
+			line: row.line,
+			type,
+			oldQuantity: fallback,
+			newQuantity: quantity,
 		});
 	}
 
 	return (
 		<div
-			className={`flex flex-col gap-2 border-2 rounded-lg mt-2 p-2 ${done ? "bg-green-200 opacity-25" : ""} ${barcodeProducts.includes(row.Номенклатура_Key) ? "bg-fuchsia-100" : ""}`}
+			id={`recv-${row.line}`}
+			className={`flex flex-col gap-2 rounded-lg border-2 p-2 ${isDone ? "select-none" : ""} ${status === "done" ? "bg-green-200 opacity-60" : ""} ${status === "income_issue" || status === "stock_issue" || status === "both_issues" || correction?.actualIncome !== undefined || correction?.actualStock !== undefined ? "border-amber-500" : ""} ${highlighted ? "bg-fuchsia-100" : ""}`}
 		>
 			<div className="flex gap-2">
-				<span>№{row.LineNumber}</span>
-				<span className="font-medium flex-1">{product?.searchCode}</span>
-				<span className="font-semibold">{product?.code}</span>
+				<span>№{row.line}</span>
+				<span className="flex-1 font-medium">
+					{catalogProduct?.searchCode ?? "—"}
+				</span>
+				<span className="font-semibold">{catalogProduct?.code ?? ""}</span>
 			</div>
 			<div className="flex gap-2">
-				<span className="text-xl">{product?.name}</span>
+				<span className="text-xl">{catalogProduct?.name ?? row.productId}</span>
 			</div>
-			<div className="flex border-b-2 h-14">
-				<div className="flex flex-col flex-1">
-					<span className="text-gray-700 text-sm">Місце</span>
-					<span className="">{product?.place1}</span>
+			{!catalogProduct && (
+				<span className="text-sm text-red-600">
+					Товар не знайдено в каталозі
+				</span>
+			)}
+			<div className="flex h-14 border-b-2">
+				<div className="flex flex-1 flex-col">
+					<span className="text-sm text-gray-700">Місце</span>
+					<span>{catalogProduct?.place1 ?? "—"}</span>
 				</div>
-				<div className="flex flex-col flex-1">
-					<span className="text-gray-700 text-sm">Місце</span>
-					<span className="">
-						{product?.place2} {product?.place3}
+				<div className="flex flex-1 flex-col">
+					<span className="text-sm text-gray-700">Місце</span>
+					<span>
+						{catalogProduct?.place2 ?? ""} {catalogProduct?.place3 ?? ""}
 					</span>
 				</div>
 			</div>
 			<div className="flex flex-row gap-2">
-				<div className="flex flex-col flex-1">
-					<span className="text-gray-700 text-sm">Надходження</span>
-					<span className="text-xl">{row.Количество}</span>
+				<div className="flex flex-1 flex-col">
+					<span className="text-sm text-gray-700">Надходження</span>
+					{correction?.actualIncome !== undefined ? (
+						<>
+							<span className="text-sm text-slate-500 line-through">
+								{row.quantity}
+							</span>
+							<span className="text-3xl font-bold text-amber-700">
+								{correction.actualIncome}
+							</span>
+						</>
+					) : (
+						<span className="text-xl">{row.quantity}</span>
+					)}
 				</div>
-				<div className="flex flex-col flex-1">
-					<span className="text-gray-700 text-sm">В наявності</span>
-					<span className="text-xl">{product?.quantity - row.Количество}</span>
+				<div className="flex flex-1 flex-col">
+					<span className="text-sm text-gray-700">В наявності</span>
+					{correction?.actualStock !== undefined ? (
+						<>
+							<span className="text-sm text-slate-500 line-through">
+								{stockBefore === null ? "—" : stockBefore}
+							</span>
+							<span className="text-3xl font-bold text-amber-700">
+								{correction.actualStock}
+							</span>
+						</>
+					) : (
+						<span className="text-xl">
+							{stockBefore === null ? "—" : stockBefore}
+						</span>
+					)}
 				</div>
-				<div className="flex flex-col flex-1">
-					<span className="text-gray-700 text-sm">Загалом</span>
-					<span className="text-xl">{product?.quantity}</span>
+				<div className="flex flex-1 flex-col">
+					<span className="text-sm text-gray-700">Загалом</span>
+					<span className="text-xl">
+						{catalogProduct ? catalogProduct.stock : "—"}
+					</span>
 				</div>
 			</div>
-			<div></div>
 			<div className="flex flex-wrap gap-2">
 				<button
-					className="border-2 flex-1 rounded-xl"
-					onClick={() => {
-						setShowPopup(true);
-						useReceivingStore.setState({
-							popupState: {
-								newQuantity: row.Количество,
-								oldQuantity: row.Количество,
-								type: "income",
-							},
-						});
-					}}
+					className="flex-1 rounded-xl border-2 disabled:opacity-40"
+					disabled={status === "done"}
+					onClick={() => handleProblem("income")}
 				>
 					Проблема надходження
 				</button>
 				<button
-					className="border-2 rounded-xl flex-1"
-					onClick={() => openPopup("current")}
+					className="flex-1 rounded-xl border-2 disabled:opacity-40"
+					disabled={status === "done"}
+					onClick={() => handleProblem("stock")}
 				>
 					Проблема наявність
 				</button>
 				<button
-					className="w-full bg-green-400 py-2 rounded-lg mt-6"
+					className={`mt-6 w-full rounded-lg py-2 ${isDone ? "bg-slate-300" : "bg-green-400"}`}
 					onClick={() => {
-						setDone(!done);
+						if (isDone) {
+							if (confirm("Повернути рядок в роботу?")) {
+								reopenRow(selectedDocumentId, row.line);
+							}
+							return;
+						}
+						markDone(selectedDocumentId, row.line);
 					}}
 				>
-					Все ок
+					{isDone ? "Повернути в роботу" : "Все ок"}
 				</button>
 			</div>
 		</div>
 	);
 }
 
-type QuantityChangePopupProps = {
-	label: string;
-	oldValue: number;
-	setNewValue: (v: number) => void;
-};
+function FinalSummary({
+	rows,
+	statuses,
+	catalogById,
+	isComplete,
+	documentId,
+	existingComment,
+}: {
+	rows: IncomeDocumentRow[];
+	statuses: Record<string, ReceivingRowStatus>;
+	catalogById: Map<string, ReceivingCatalogProduct>;
+	isComplete: boolean;
+	documentId: string;
+	existingComment: string;
+}) {
+	const flagged = rows.filter((row) => {
+		const entry = statuses[row.line];
+		return (
+			entry?.actualIncome !== undefined || entry?.actualStock !== undefined
+		);
+	});
+	const okCount =
+		rows.filter(
+			(row) =>
+				statuses[row.line]?.state === "done" ||
+				statuses[row.line]?.state === "income_issue" ||
+				statuses[row.line]?.state === "stock_issue" ||
+				statuses[row.line]?.state === "both_issues",
+		).length - flagged.length;
+	const pendingCount = rows.length - okCount - flagged.length;
+	const [saving, setSaving] = useState(false);
+	const [saved, setSaved] = useState(false);
 
-function QuantityChangePopup({}: QuantityChangePopupProps) {
-	const { popup, popupState } = useReceivingStore();
+	async function handleSaveProblems() {
+		const lines = flagged.map((row) => {
+			const entry = statuses[row.line];
+			const product = catalogById.get(row.productId);
+			const stockBefore =
+				product !== undefined ? product.stock - row.quantity : null;
+			const parts: string[] = [];
+			if (entry?.actualIncome !== undefined) {
+				const diff = entry.actualIncome - row.quantity;
+				parts.push(
+					`надходження ${row.quantity}→${entry.actualIncome} (${diff > 0 ? "+" : ""}${diff})`,
+				);
+			}
+			if (entry?.actualStock !== undefined) {
+				const before = stockBefore === null ? "—" : `${stockBefore}`;
+				const diffText =
+					stockBefore === null
+						? ""
+						: ` (${entry.actualStock - stockBefore > 0 ? "+" : ""}${entry.actualStock - stockBefore})`;
+				parts.push(`наявність ${before}→${entry.actualStock}${diffText}`);
+			}
+			return `№${row.line} ${product?.name ?? row.productId}: ${parts.join("; ")}`;
+		});
+		const text = `[shop-app приймання] ок ${okCount}, проблем ${flagged.length}:\n${lines.join("\n")}`;
+		const fullText = existingComment ? `${existingComment}\n${text}` : text;
+
+		if (!confirm("Зберегти проблеми в коментар документа в 1С?")) {
+			return;
+		}
+		setSaving(true);
+		try {
+			const ok = await receivingApi.saveProblemsComment(documentId, fullText);
+			if (ok) {
+				setSaved(true);
+				toast.success("Коментар збережено в 1С");
+			} else {
+				toast.error("Не вдалося зберегти коментар");
+			}
+		} catch {
+			toast.error("Не вдалося зберегти коментар");
+		} finally {
+			setSaving(false);
+		}
+	}
+
+	if (flagged.length === 0) {
+		return (
+			<div className="rounded-lg border-2 border-green-500 bg-green-50 p-3">
+				<span className="text-lg font-semibold">
+					{isComplete
+						? `Приймання завершено без проблем (${okCount}/${rows.length})`
+						: `Поки без проблем: ок ${okCount}, залишилось ${pendingCount}`}
+				</span>
+			</div>
+		);
+	}
 
 	return (
-		<Dialog.Root open={popup} onOpenChange={setShowPopup}>
+		<div className="rounded-lg border-2 border-amber-500 bg-amber-50 p-3">
+			<span className="text-lg font-semibold">
+				{isComplete
+					? `Приймання завершено: ок ${okCount}, проблем ${flagged.length}`
+					: `Перевірено: ок ${okCount}, проблем ${flagged.length}, залишилось ${pendingCount}`}
+			</span>
+			<ul className="mt-2 flex flex-col gap-2">
+				{flagged.map((row) => {
+					const entry = statuses[row.line];
+					const product = catalogById.get(row.productId);
+					const stockBefore =
+						product !== undefined ? product.stock - row.quantity : null;
+					return (
+						<li
+							key={row.line}
+							className="rounded-lg border bg-white p-2 text-sm"
+						>
+							<div className="font-semibold">
+								№{row.line} — {product?.name ?? row.productId}
+							</div>
+							{entry?.actualIncome !== undefined && (
+								<div>
+									Надходження: {row.quantity} →{" "}
+									<span className="text-base font-bold text-amber-700">
+										{entry.actualIncome}
+									</span>{" "}
+									({entry.actualIncome - row.quantity > 0 ? "+" : ""}
+									{entry.actualIncome - row.quantity})
+								</div>
+							)}
+							{entry?.actualStock !== undefined && (
+								<div>
+									Наявність: {stockBefore === null ? "—" : stockBefore} →{" "}
+									<span className="text-base font-bold text-amber-700">
+										{entry.actualStock}
+									</span>{" "}
+									{stockBefore !== null &&
+										`(${entry.actualStock - stockBefore > 0 ? "+" : ""}${entry.actualStock - stockBefore})`}
+								</div>
+							)}
+						</li>
+					);
+				})}
+			</ul>
+			{isComplete && (
+				<button
+					onClick={handleSaveProblems}
+					disabled={saving || saved}
+					className="mt-3 w-full rounded-lg bg-sky-500 py-3 font-semibold text-white disabled:opacity-40"
+				>
+					{saving
+						? "Збереження..."
+						: saved
+							? "Збережено в 1С ✓"
+							: "Зберегти проблеми в 1С (коментар)"}
+				</button>
+			)}
+		</div>
+	);
+}
+
+function QuantityChangePopup() {
+	const { popup, closePopup, setPopupQuantity, savePopup } =
+		useReceivingStore();
+
+	const isDirty = popup !== null && popup.newQuantity !== popup.oldQuantity;
+
+	const isValid =
+		popup !== null &&
+		typeof popup.newQuantity === "number" &&
+		Number.isFinite(popup.newQuantity) &&
+		popup.newQuantity >= 0;
+
+	function requestClose() {
+		if (isDirty) {
+			if (confirm("Закрити без збереження? Введена кількість буде втрачена.")) {
+				closePopup();
+			}
+			return;
+		}
+		closePopup();
+	}
+
+	return (
+		<Dialog.Root
+			open={popup !== null}
+			onOpenChange={(open) => !open && requestClose()}
+		>
 			<Dialog.Portal>
-				<Dialog.Overlay className="fixed inset-0 bg-black bg-opacity-75" />
-				<Dialog.Content className="fixed w-11/12 h-5/6 bg-white shadow-lg top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 pb-4 rounded-lg flex flex-col">
-					<Dialog.Title className="text-xl bg-gray-100 pl-4 pt-4 pb-4 rounded-lg">
-						{popupState.type === "income"
-							? "Зміна кількості надходження"
-							: "Зміна кількості наявності"}
+				<Dialog.Overlay className="fixed inset-0 z-50 bg-black bg-opacity-75" />
+				<Dialog.Content className="fixed start-1/2 top-1/2 z-50 flex h-5/6 w-11/12 -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg bg-white pb-4 shadow-lg">
+					<Dialog.Title className="rounded-lg bg-gray-100 py-4 pl-4 text-xl">
+						{popup?.type === "stock"
+							? "Зміна кількості наявності"
+							: "Зміна кількості надходження"}
 					</Dialog.Title>
-					<div className="flex flex-col h-full">
-						<div className="flex flex-col px-2 border-b-2 py-2">
+					<div className="flex h-full flex-col">
+						<div className="flex flex-col border-b-2 px-2 py-2">
 							<span>
-								{popupState.type === "income"
-									? "Мало прийти"
-									: "Мало бути в наявності"}
+								{popup?.type === "stock"
+									? "Мало бути в наявності"
+									: "Мало прийти"}
 							</span>
-							<span className="text-3xl">{popupState.oldQuantity}</span>
+							<span className="text-3xl">{popup?.oldQuantity ?? 0}</span>
 						</div>
 						<div className="flex flex-col px-2 pt-3">
-							<span>
-								{popupState.type === "income" ? "Прийшло" : "В наявності"}
-							</span>
+							<span>{popup?.type === "stock" ? "В наявності" : "Прийшло"}</span>
 							<input
 								type="number"
-								value={popupState.newQuantity}
-								onChange={(e) =>
-									useReceivingStore.setState((s) => ({
-										popupState: {
-											...s.popupState,
-											newQuantity: parseInt(e.target.value),
-										},
-									}))
-								}
-								className="text-3xl border-2"
+								min={0}
+								inputMode="numeric"
+								value={popup?.newQuantity ?? ""}
+								onChange={(e) => {
+									const raw = e.target.value;
+									if (raw === "") {
+										setPopupQuantity("");
+										return;
+									}
+									setPopupQuantity(Number(raw));
+								}}
+								className="border-2 text-3xl"
 							/>
 						</div>
-						<div className="w-full flex gap-3 p-2">
+						<div className="flex w-full gap-3 p-2">
 							<button
-								onClick={() => setShowPopup(false)}
-								className="border-2 rounded-lg flex-1 py-3"
+								onClick={requestClose}
+								className="flex-1 rounded-lg border-2 py-3"
 							>
 								Скасувати
 							</button>
-							<button className="border-2 rounded-lg flex-1 py-3 bg-sky-500">
+							<button
+								onClick={savePopup}
+								disabled={!isValid}
+								className="flex-1 rounded-lg border-2 bg-sky-500 py-3 disabled:opacity-40"
+							>
 								Зберегти
 							</button>
 						</div>
