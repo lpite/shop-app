@@ -22,12 +22,6 @@ export default function StartPage() {
 				Продаж
 			</Link>
 			<Link
-				to="/receiving"
-				className="w-32 py-3 bg-sky-600 rounded-lg text-center text-white font-semibold"
-			>
-				Приймання
-			</Link>
-			<Link
 				to={`/pos/${main_partner_id}/return`}
 				className="w-32 py-3 bg-sky-600 rounded-lg text-center text-white font-semibold"
 			>
