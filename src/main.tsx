@@ -14,7 +14,7 @@ import { ConfigPage } from "./pages/Config.tsx";
 
 import { Spinner } from "./components/spinner.tsx";
 import { OrderNotifier } from "./components/order-notification";
-import ReceivingPage from "./pages/ReceivingPage.tsx";
+import NotFound from "./pages/NotFound.tsx";
 
 const ProductEditor = lazy(() => import("./pages/ProductEditor.tsx"));
 const PriceChanger = lazy(() => import("./pages/PriceChanger.tsx"));
@@ -37,6 +37,7 @@ const PriceTagsPage = lazy(() => import("./pages/PriceTags.tsx"));
 const StoragePlaceLabelsPage = lazy(
 	() => import("./pages/StoragePlaceLabels.tsx"),
 );
+const ReceivingPage = lazy(() => import("./pages/ReceivingPage.tsx"));
 
 createRoot(document.getElementById("root")!).render(
 	<StrictMode>
@@ -115,7 +116,14 @@ createRoot(document.getElementById("root")!).render(
 							</Suspense>
 						)}
 					/>
-					<Route path="/receiving" component={ReceivingPage} />
+					<Route
+						path="/receiving"
+						component={() => (
+							<Suspense fallback={<Spinner size={40} />}>
+								<ReceivingPage />
+							</Suspense>
+						)}
+					/>
 					<Route path="*" component={NotFound} />
 				</Switch>
 			</SWRConfig>
