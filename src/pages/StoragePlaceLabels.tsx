@@ -263,7 +263,7 @@ function StoragePlaceLabel({ place }: { place: StoragePlace }) {
 	return (
 		<div className="block break-inside-avoid w-full">
 			<div className="m-px border-2 border-gray-400 flex items-center gap-3 p-1">
-				<QRCode value={`0_${place.id}`} size={48} />
+				<QRCode value={`0_${place.id}`} size={58} />
 				<div className="flex-1 text-center">
 					<div className="text-2xl font-bold leading-tight break-words">
 						{place.name}
