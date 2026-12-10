@@ -12,8 +12,9 @@ export default function CartSection() {
 		(prev, el) => prev + el.quantity,
 		0,
 	);
-	const cartTotalPrice = Math.ceil(
-		cartProducts.reduce((prev, el) => prev + el.price * el.quantity, 0),
+	const cartTotalPrice = cartProducts.reduce(
+		(prev, el) => prev + el.price * el.quantity,
+		0,
 	);
 
 	const cartHeight = usePosStore((state) => state.cartHeight);
@@ -108,10 +109,10 @@ export default function CartSection() {
 					Сума
 				</div>
 				<div className="w-48 border border-slate-500 p-1 shrink-0 box-border">
-					Місце
+					Місце 1
 				</div>
 				<div className="w-48 border border-slate-500 rounded-tr-xl p-1 shrink-0 box-border">
-					Місце
+					Місце 2/3
 				</div>
 			</div>
 			<div className="overflow-y-auto flex-1 pb-2">
@@ -182,7 +183,7 @@ export default function CartSection() {
 								{el.price}₴
 							</div>
 							<div className="w-20 font-bold border border-slate-500 p-1 shrink-0 box-border">
-								{Math.ceil(el.price * el.quantity).toFixed(2)}
+								{(el.price * el.quantity).toFixed(2)}
 							</div>
 							<div className="w-48 border border-slate-500 p-1 shrink-0 box-border">
 								{el.places[0] || el.places[1] || el.places[2]}
