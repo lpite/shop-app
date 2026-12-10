@@ -19,12 +19,13 @@ import { useCartStore } from "../../stores/cart-store";
 import { OrderDialog } from "../order-dialog";
 import { useConfig } from "../../stores/config-store";
 import { toast } from "sonner";
+import { getShortcutsLayer } from "../../utils/getShortcutsLayer";
 
 export default function Header() {
 	const { partnerId, type } = useParams();
 	const { cartProducts, clearCart } = useCartStore();
 	const { use_pos_v2_api } = useConfig();
-	const { setQuery, clearData } = useSearch({ fts: true });
+	const { setQuery, clearData } = useSearch({});
 
 	const { data: agentAndPartner } = useSWR(partnerId ? "clients/" : null, () =>
 		client.getOne(partnerId || ""),
@@ -45,7 +46,8 @@ export default function Header() {
 		}
 
 		if (!agentAndPartner) {
-			alert("йой");
+			alert("Помилка");
+			return;
 		}
 		const agentName = agentAndPartner?.agentName;
 
@@ -75,6 +77,10 @@ export default function Header() {
 	}
 
 	useHotkey("F9", () => {
+		if (getShortcutsLayer() !== "page") {
+			return;
+		}
+
 		saveCart();
 	});
 
