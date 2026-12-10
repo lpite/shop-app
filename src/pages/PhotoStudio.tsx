@@ -3,6 +3,7 @@ import useSWR from "swr";
 import {
 	Download,
 	Eye,
+	LoaderCircle,
 	Plus,
 	RefreshCw,
 	Save,
@@ -45,7 +46,7 @@ export default function PhotoStudio() {
 		["pb/photo_product_link", filter.length === 36 ? filter : null],
 		() =>
 			fetch(
-				`${pb_base_url}/api/collections/photo_agg/records?sort=-created&perPage=40${filter.length === 36 ? `&filter=product_ref='${filter}'` : ""}`,
+				`${pb_base_url}/api/collections/photo_agg/records?sort=-created&perPage=80${filter.length === 36 ? `&filter=product_ref='${filter}'` : ""}`,
 			)
 				.then((r) => r.json())
 				.then((r) => r.items) as Promise<
@@ -75,16 +76,20 @@ export default function PhotoStudio() {
 				onClose={() => setPhotoDialogState(null)}
 				state={photoDialogState}
 			/>
-			<div className="py-2 flex gap-3 sticky top-0 bg-white z-10">
+			<div className="flex gap-3 sticky top-0 bg-white z-10">
 				<AddPhotosDialog
 					selectedProduct={selectedProduct}
 					setSelectedProduct={setSelectedProduct}
 					show={showAddPhotosDialog}
 					setShow={setShowAddPhotosDialog}
 				/>
-				<input value={filter} onChange={(e) => setFilter(e.target.value)} />
+				<input
+					value={filter}
+					onChange={(e) => setFilter(e.target.value)}
+					className="w-0"
+				/>
 				<button
-					className="border size-10 flex items-center justify-center rounded-lg hover:shadow-sm"
+					className="size-[60px] flex shrink-0 items-center justify-center rounded-full text-[#434458] hover:bg-[#DBD2EB] bg-[#E2E0F9]"
 					onClick={() => updatePhotos()}
 				>
 					<RefreshCw className="size-4" />
@@ -221,6 +226,14 @@ function AddPhotosDialog({
 	};
 
 	async function handleSubmit() {
+		setIsSending(true);
+
+		await new Promise((r) => setTimeout(() => r(1), 1000));
+
+		setIsSending(false);
+
+		return;
+
 		if (!selectedProduct || photos.length === 0) return;
 		setIsSending(true);
 		await Promise.all(
@@ -270,19 +283,19 @@ function AddPhotosDialog({
 
 	return (
 		<Dialog.Root open={show} onOpenChange={setShow}>
-			<Dialog.Trigger className="inline-flex items-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent">
+			<Dialog.Trigger className="w-full max-w-96 flex items-center justify-center gap-2 rounded-full px-12 py-4 text-lg font-medium text-white hover:bg-[#716398] bg-[#65558F]">
 				<Plus className="size-4" /> Додати
 			</Dialog.Trigger>
 			<Dialog.Portal>
 				<Dialog.Overlay className="fixed z-10 inset-0 bg-black/40" />
 				<Dialog.Content
 					onCloseAutoFocus={(e) => e.preventDefault()}
-					className="fixed z-10 left-1/2 top-1/2 w-11/12 max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg bg-background p-6 shadow-lg bg-white"
+					className="fixed z-10 left-1/2 top-1/2 w-11/12 max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-3xl p-5 shadow-lg bg-white  text-[#1A181D]"
 				>
 					<Dialog.Title className="text-xl font-semibold">
 						Додавання фото
 					</Dialog.Title>
-					<Dialog.Description className="mt-1 text-sm text-muted-foreground">
+					<Dialog.Description className="mt-1 text-sm sr-only">
 						Завантаж фотографії та обери товар.
 					</Dialog.Description>
 
@@ -293,7 +306,7 @@ function AddPhotosDialog({
 							</span>
 							<button
 								onClick={() => setIsOpenCMDK(true)}
-								className="shrink-0 border px-2 py-1 rounded-lg bg-purple-100 hover:bg-purple-50"
+								className="shrink-0 px-5 py-3 rounded-full text-[#434458] hover:bg-[#DBD2EB] bg-[#E2E0F9]"
 							>
 								Обрати товар
 							</button>
@@ -304,7 +317,7 @@ function AddPhotosDialog({
 							search={searchValue}
 							onChangeSearch={setSearchValue}
 							closeOnSelect={true}
-							items={products
+							items={(products || [])
 								?.filter((el) =>
 									`${el.name.toLowerCase()} ${el.searchCode} ${el.code.toLowerCase()}`.includes(
 										debouncedSearchValue.toLowerCase(),
@@ -320,10 +333,10 @@ function AddPhotosDialog({
 						<div className="space-y-2">
 							<div className="flex justify-between">
 								<label className="text-sm font-medium">Фотографії</label>
-								<label className="text-sm">
+								<label className="text-sm flex items-center gap-1">
 									Статус
 									<select
-										className="bg-transparent cursor-pointer hover:bg-gray-100 rounded-lg px-1 py-1"
+										className="bg-transparent cursor-pointer hover:bg-gray-100 rounded-full px-3 py-2"
 										value={defaultPhotoStatus}
 										onChange={(e) =>
 											setDefaultPhotoStatus(e.target.value as any)
@@ -346,16 +359,12 @@ function AddPhotosDialog({
 									e.preventDefault();
 									setIsDragging(false);
 								}}
-								className={`group flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 transition-colors ${
-									isDragging
-										? "border-primary bg-gray-200"
-										: "border-muted-foreground/25 hover:border-primary/50"
+								className={`group flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed p-4 transition-colors ${
+									isDragging ? "bg-gray-200" : ""
 								}`}
 							>
-								<Upload className="size-6 text-muted-foreground group-hover:-translate-y-1 duration-300" />
-								<p className="text-sm text-muted-foreground">
-									Перетягни фото або натисни для вибору
-								</p>
+								<Upload className="size-6 group-hover:-translate-y-1 duration-300" />
+								<p className="text-sm">Перетягни фото або натисни для вибору</p>
 								<input
 									ref={fileInputRef}
 									type="file"
@@ -367,22 +376,27 @@ function AddPhotosDialog({
 							</div>
 						</div>
 						<div
-							className={`grid grid-cols-4 gap-2 duration-100 ${!photos.length ? "h-0" : "h-28"}`}
+							className={`grid grid-cols-4 place-items-center gap-2 transition-all duration-100`}
+							style={{
+								height: photos.length
+									? `${Math.ceil(photos.length / 4) * 80}px`
+									: "0",
+							}}
 						>
 							{photos.map((photo) => (
 								<div
 									key={photo.id}
-									className="group relative aspect-square overflow-hidden rounded-md border"
+									className="group relative aspect-square overflow-hidden rounded-2xl border h-20"
 								>
 									<img
 										src={photo.preview}
 										alt=""
-										className="size-full object-cover"
+										className="size-full object-cover rounded-xl"
 									/>
 									<button
 										type="button"
 										onClick={() => removePhoto(photo.id)}
-										className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground opacity-0 transition-opacity group-hover:opacity-100 bg-red-200"
+										className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 bg-red-200"
 									>
 										<X className="size-3" />
 									</button>
@@ -391,16 +405,16 @@ function AddPhotosDialog({
 						</div>
 					</div>
 					<div className="mt-6 flex justify-end gap-2">
-						<Dialog.Close className="rounded-lg border border-input px-4 py-2 text-sm font-medium hover:bg-gray-100">
+						<Dialog.Close className="rounded-lg px-4 py-2 text-sm">
 							Скасувати
 						</Dialog.Close>
 						<button
 							onClick={handleSubmit}
 							disabled={!selectedProduct || photos.length === 0 || isSending}
-							className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 bg-violet-100 hover:bg-violet-50 disabled:bg-transparent"
+							className="flex items-center justify-center w-40 rounded-full py-4 font-medium  text-white disabled:text-[#979399] active:bg-[#8275A4] hover:bg-[#716398] bg-[#65558F] disabled:bg-[#E1DCE4]"
 						>
 							{isSending ? (
-								<>wait...</>
+								<LoaderCircle className="animate-spin" />
 							) : (
 								<>Завантажити {photos.length > 0 && `(${photos.length})`}</>
 							)}
