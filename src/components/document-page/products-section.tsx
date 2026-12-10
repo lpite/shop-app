@@ -193,13 +193,13 @@ export default function ProductsSection({
 				) : null}
 				<div ref={itemsListRef} className="overflow-y-auto grow">
 					{!isLoading &&
-						items?.slice(0, 100)?.map((product, i) => (
+						items?.slice(0, 100)?.map((product) => (
 							<div
 								ref={
 									product.id === selectedProduct?.id ? currentListItemRef : null
 								}
 								className={`flex select-none hover:bg-slate-100 ${product.needToSell ? "bg-green-200 hover:bg-green-300" : ""} ${product.id === selectedProduct?.id ? "bg-slate-300 hover:bg-slate-300" : ""}`}
-								key={i}
+								key={product.id}
 								onDoubleClick={() => onDoubleClick(product)}
 								onMouseDown={() => setSelectedProduct(product)}
 							>

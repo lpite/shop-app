@@ -18,6 +18,7 @@ export const usePosStore = create<PosStore>()(
 		}),
 		{
 			name: "pos-store",
+			partialize: (state) => ({ cartHeight: state.cartHeight }),
 		},
 	),
 );

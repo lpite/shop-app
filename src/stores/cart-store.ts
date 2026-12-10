@@ -37,7 +37,7 @@ export const useCartStore = create<CartStore>()(
 				}),
 			editCart: (s, q) =>
 				set((state) => {
-					if (q < 0) {
+					if (q < 0 || isNaN(q)) {
 						return state;
 					}
 					const newProducts = state.cartProducts.map((el) => {

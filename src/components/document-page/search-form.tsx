@@ -59,7 +59,7 @@ export default function SearchForm() {
 					ref={inputRef}
 				/>
 				<button
-					disabled={isValidatingProducts || isValidatingProducts || !query}
+					disabled={isValidatingProducts || isLoadingProducts || !query}
 					className="mx-2 border-2 h-10 px-3 rounded-lg bg-sky-600 text-white hover:bg-sky-500 disabled:bg-slate-400"
 				>
 					<Search />
