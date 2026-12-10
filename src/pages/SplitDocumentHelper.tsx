@@ -163,7 +163,12 @@ async function getProducts(): Promise<Product[]> {
 }
 
 type ReturnDocument = {
-	products: { line: string; productId: string; price: number; quantity: number }[];
+	products: {
+		line: string;
+		productId: string;
+		price: number;
+		quantity: number;
+	}[];
 };
 
 export default function SplitDocumentHelper() {
@@ -384,8 +389,7 @@ export default function SplitDocumentHelper() {
 				.then(done)
 				.catch(() => {
 					if (fallbackCopy(text)) done();
-					else
-						toast.error("Не вдалося скопіювати", { position: "top-center" });
+					else toast.error("Не вдалося скопіювати", { position: "top-center" });
 				});
 			return;
 		}
@@ -751,7 +755,10 @@ export default function SplitDocumentHelper() {
 						</table>
 					</div>
 				)}
-			{step === 1 && !isLoadingDocument && !isLoadingMinStock && !isLoadingProducts && (
+			{step === 1 &&
+				!isLoadingDocument &&
+				!isLoadingMinStock &&
+				!isLoadingProducts && (
 					<>
 						<div className="flex flex-wrap items-end justify-between gap-3">
 							<label className="flex max-w-xl flex-1 flex-col gap-1">
@@ -784,7 +791,8 @@ export default function SplitDocumentHelper() {
 						</div>
 						{!selectedDocumentId && (
 							<p className="text-sm text-slate-500">
-								Оберіть документ надходження на кроці 1 або вище, щоб бачити звірку.
+								Оберіть документ надходження на кроці 1 або вище, щоб бачити
+								звірку.
 							</p>
 						)}
 						{isLoadingReturnDocument && <Spinner size={40} />}
@@ -818,12 +826,16 @@ export default function SplitDocumentHelper() {
 											<td className="p-3">{row.incomeSum.toFixed(2)}</td>
 											<td className="p-3 font-medium">
 												{selectedReturnDocumentId
-													? (row.returnQty > 0 ? row.returnQty : "—")
+													? row.returnQty > 0
+														? row.returnQty
+														: "—"
 													: "—"}
 											</td>
 											<td className="p-3">
 												{selectedReturnDocumentId
-													? (row.returnQty > 0 ? row.returnSum.toFixed(2) : "—")
+													? row.returnQty > 0
+														? row.returnSum.toFixed(2)
+														: "—"
 													: "—"}
 											</td>
 											<td className="p-3">{row.remainder}</td>
@@ -832,7 +844,10 @@ export default function SplitDocumentHelper() {
 									))}
 									{!displayedRows.length && (
 										<tr>
-											<td colSpan={10} className="p-3 text-center text-slate-500">
+											<td
+												colSpan={10}
+												className="p-3 text-center text-slate-500"
+											>
 												{hideMatched
 													? "Усі товари збігаються — чіпати нічого не треба"
 													: "Оберіть документи, щоб побачити звірку"}
