@@ -29,7 +29,7 @@ export function ClientSelector({ partnerId }: ClientSelectorProps) {
 	return (
 		<Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
 			<Dialog.Trigger asChild>
-				<button className="px-4 py-3 min-w-48 border-2 rounded-2xl flex items-center justify-between gap-3 hover:bg-gray-200">
+				<button className="px-4 py-2 min-w-48 border-2 rounded-2xl flex items-center justify-between gap-3 hover:bg-gray-200">
 					{clients?.find((client) => client.partnerId === partnerId)
 						?.agentName || "..."}
 					<ChevronDown className="size-5" />
