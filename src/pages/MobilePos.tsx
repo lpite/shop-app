@@ -124,7 +124,6 @@ export default function MobilePos() {
 		error,
 	} = useSearch({ fts: true });
 	const { cartProducts, editCart, removeFromCart, clearCart } = useCartStore();
-	const { use_pos_v2_api } = useConfig();
 	const [tab, setTab] = useState<"search" | "cart">("search");
 
 	const { data: clients } = useSWR(
@@ -167,9 +166,7 @@ export default function MobilePos() {
 			return;
 		}
 
-		const sellFunction = use_pos_v2_api
-			? Pos.sellProductsV2
-			: Pos.sellProductsV1;
+		const sellFunction = Pos.sellProductsV2;
 
 		const saveFunction = type === "sell" ? sellFunction : Pos.returnProducts;
 		if (await saveFunction({ agentName, partnerId, products: cartProducts })) {

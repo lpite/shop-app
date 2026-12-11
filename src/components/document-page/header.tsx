@@ -17,14 +17,12 @@ import { client } from "../../api/client";
 
 import { useCartStore } from "../../stores/cart-store";
 import { OrderDialog } from "../order-dialog";
-import { useConfig } from "../../stores/config-store";
 import { toast } from "sonner";
 import { getShortcutsLayer } from "../../utils/getShortcutsLayer";
 
 export default function Header() {
 	const { partnerId, type } = useParams();
 	const { cartProducts, clearCart } = useCartStore();
-	const { use_pos_v2_api } = useConfig();
 	const { setQuery, clearData } = useSearch({});
 	const [_, navigate] = useLocation();
 
@@ -62,9 +60,7 @@ export default function Header() {
 			return;
 		}
 
-		const sellFunction = use_pos_v2_api
-			? Pos.sellProductsV2
-			: Pos.sellProductsV1;
+		const sellFunction = Pos.sellProductsV2;
 
 		const saveFunction = type === "sell" ? sellFunction : Pos.returnProducts;
 		if (await saveFunction({ agentName, partnerId, products: cartProducts })) {
@@ -87,67 +83,71 @@ export default function Header() {
 
 	return (
 		<header
-			className={`w-full gap-2 p-2 grid grid-rows-2 grid-cols-12 h-38 ${getPageColor(partnerId, type) || "bg-slate-100"}`}
+			className={`w-full gap-2 p-2 h-38 flex ${getPageColor(partnerId, type) || "bg-slate-100"}`}
 		>
-			<div className="flex gap-2 col-start-1 col-span-3">
-				<Link
-					to="/"
-					className="h-10 border border-gray-300 rounded-lg bg-slate-200 hover:shadow-md flex items-center justify-center gap-2 px-3"
-				>
-					<House />
-					Головна
-				</Link>
-				<Link
-					to="/stats"
-					className="h-10 border border-gray-300 rounded-lg bg-slate-200 hover:shadow-md flex items-center justify-center gap-2 px-3"
-				>
-					Статистика
-				</Link>
+			<div className="flex flex-col gap-3">
+				<div className="flex gap-2">
+					<Link
+						to="/"
+						className="h-10 border border-gray-300 rounded-lg bg-slate-200 hover:shadow-md flex items-center justify-center gap-2 px-3"
+					>
+						<House />
+						Головна
+					</Link>
+					<Link
+						to="/stats"
+						className="h-10 border border-gray-300 rounded-lg bg-slate-200 hover:shadow-md flex items-center justify-center gap-2 px-3"
+					>
+						Статистика
+					</Link>
+				</div>
+				<SearchForm />
 			</div>
-			<div className="col-start-4 col-end-13 w-full flex justify-end gap-4">
-				<SearchHistoryPopup />
-				<CatalogDialog />
-				<OrderDialog />
-				<CommentPopup partnerId={partnerId || ""} buttonText="Коментар" />
-				<div className="text-xl flex flex-col items-end">
-					<div className="flex gap-1">
-						<select
-							value={type}
-							onChange={() =>
-								navigate(
-									`/pos/УТ-00000002/${type === "sell" ? "return" : "sell"}`,
-								)
-							}
-							className="text-xl px-4 py-3 rounded-2xl text-[#443E52] bg-[#E8DEF8] hover:bg-[#DBD2EB] cursor-pointer"
-						>
-							<option value="sell">Продаж</option>
-							<option value="return">Повернення</option>
-						</select>
-						<div
-							className={`flex items-center gap-2 ${type === "return" ? "opacity-0 pointer-events-none" : ""}`}
-						>
-							<ClientSelector partnerId={partnerId} />
+			<div className="flex flex-col items-end grow">
+				<div className="w-full flex justify-end gap-3">
+					<SearchHistoryPopup />
+					<CatalogDialog />
+					<OrderDialog />
+					<CommentPopup partnerId={partnerId || ""} buttonText="Коментар" />
+					<div className="text-xl flex flex-col items-end">
+						<div className="flex gap-1">
+							<select
+								value={type}
+								onChange={() =>
+									navigate(
+										`/pos/УТ-00000002/${type === "sell" ? "return" : "sell"}`,
+									)
+								}
+								className="text-xl px-4 py-2 rounded-2xl text-[#443E52] bg-[#E8DEF8] hover:bg-[#DBD2EB] cursor-pointer"
+							>
+								<option value="sell">Продаж</option>
+								<option value="return">Повернення</option>
+							</select>
+							<div
+								className={`flex items-center gap-2 ${type === "return" ? "opacity-0 pointer-events-none" : ""}`}
+							>
+								<ClientSelector partnerId={partnerId} />
+							</div>
 						</div>
-					</div>
-					<span>
-						Сума
-						<span className="pl-4 opacity-0 hover:opacity-100 inline-block min-w-24 text-end">
-							{documentSum}
+						<span>
+							Сума
+							<span className="pl-4 opacity-0 hover:opacity-100 inline-block min-w-24 text-end">
+								{documentSum}
+							</span>
+							₴
 						</span>
-						₴
-					</span>
+					</div>
+				</div>
+				<div className="">
+					<button
+						onMouseDown={saveCart}
+						disabled={!cartProducts.length}
+						className="bg-green-500 disabled:bg-slate-200 hover:bg-green-400 px-4 py-2 rounded-lg shadow-lg text-slate-900 font-medium"
+					>
+						{type === "sell" ? "Перенести в документ" : "Повернути"}
+					</button>
 				</div>
 			</div>
-			<div className="col-start-10 col-end-13 justify-self-end">
-				<button
-					onMouseDown={saveCart}
-					disabled={!cartProducts.length}
-					className="bg-green-500 disabled:bg-slate-200 hover:bg-green-400 px-4 py-2 rounded-lg shadow-lg text-slate-900 font-medium"
-				>
-					{type === "sell" ? "Перенести в документ" : "Повернути"}
-				</button>
-			</div>
-			<SearchForm />
 		</header>
 	);
 }
