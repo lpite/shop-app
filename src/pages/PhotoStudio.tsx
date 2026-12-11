@@ -76,7 +76,7 @@ export default function PhotoStudio() {
 				onClose={() => setPhotoDialogState(null)}
 				state={photoDialogState}
 			/>
-			<div className="flex gap-3 sticky top-0 bg-white z-10">
+			<div className="flex gap-3 bg-white pb-3">
 				<AddPhotosDialog
 					selectedProduct={selectedProduct}
 					setSelectedProduct={setSelectedProduct}
