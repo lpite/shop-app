@@ -1,5 +1,5 @@
 import useSWR from "swr";
-import { Link, useParams } from "wouter";
+import { Link, useLocation, useParams } from "wouter";
 import { House } from "lucide-react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 
@@ -26,6 +26,7 @@ export default function Header() {
 	const { cartProducts, clearCart } = useCartStore();
 	const { use_pos_v2_api } = useConfig();
 	const { setQuery, clearData } = useSearch({});
+	const [_, navigate] = useLocation();
 
 	const { data: agentAndPartner } = useSWR(partnerId ? "clients/" : null, () =>
 		client.getOne(partnerId || ""),
@@ -108,16 +109,26 @@ export default function Header() {
 				<CatalogDialog />
 				<OrderDialog />
 				<CommentPopup partnerId={partnerId || ""} buttonText="Коментар" />
-				<div className="text-xl w-96 flex flex-col items-end">
-					{type === "sell" ? (
-						<div className="flex items-center gap-2">
-							<b>Продаж</b>
+				<div className="text-xl flex flex-col items-end">
+					<div className="flex gap-1">
+						<select
+							value={type}
+							onChange={() =>
+								navigate(
+									`/pos/УТ-00000002/${type === "sell" ? "return" : "sell"}`,
+								)
+							}
+							className="text-xl px-4 py-3 rounded-2xl text-[#443E52] bg-[#E8DEF8] hover:bg-[#DBD2EB] cursor-pointer"
+						>
+							<option value="sell">Продаж</option>
+							<option value="return">Повернення</option>
+						</select>
+						<div
+							className={`flex items-center gap-2 ${type === "return" ? "opacity-0 pointer-events-none" : ""}`}
+						>
 							<ClientSelector partnerId={partnerId} />
 						</div>
-					) : (
-						"Повернення"
-					)}
-					<br />
+					</div>
 					<span>
 						Сума
 						<span className="pl-4 opacity-0 hover:opacity-100 inline-block min-w-24 text-end">

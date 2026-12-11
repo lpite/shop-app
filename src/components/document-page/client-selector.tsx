@@ -29,14 +29,14 @@ export function ClientSelector({ partnerId }: ClientSelectorProps) {
 	return (
 		<Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
 			<Dialog.Trigger asChild>
-				<button className="px-3 h-10 min-w-48 border-2 rounded-lg flex items-center justify-between gap-3 hover:bg-gray-200">
+				<button className="px-4 py-3 min-w-48 border-2 rounded-2xl flex items-center justify-between gap-3 hover:bg-gray-200">
 					{clients?.find((client) => client.partnerId === partnerId)
 						?.agentName || "..."}
 					<ChevronDown className="size-5" />
 				</button>
 			</Dialog.Trigger>
-			<Dialog.Overlay className="fixed z-10 inset-0 bg-black bg-opacity-25" />
-			<Dialog.Content className="fixed z-10 min-h-96 w-3/6 bg-white shadow-lg top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 pt-5 pb-4 px-4 rounded-lg">
+			<Dialog.Overlay className="fixed z-10 inset-0 bg-black bg-opacity-70" />
+			<Dialog.Content className="fixed z-10 min-h-96 w-3/6 bg-white shadow-lg top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 pt-5 pb-4 px-4 rounded-3xl">
 				<Dialog.Title className="text-2xl pb-3 font-medium">
 					Клієнти
 				</Dialog.Title>
@@ -61,7 +61,7 @@ export function ClientSelector({ partnerId }: ClientSelectorProps) {
 								<Link
 									key={partnerId}
 									to={`/pos/${partnerId}/sell`}
-									className="w-1/3 h-24 p-2 border-2 rounded-lg flex items-center justify-between text-xl font-medium hover:shadow-lg"
+									className="w-1/3 h-20 p-3 rounded-3xl flex items-center justify-between text-xl font-medium bg-primary hover:bg-primary-hover text-primary-text"
 									onClick={() => setIsOpen(false)}
 								>
 									{partnerName}
@@ -92,7 +92,7 @@ export function ClientSelector({ partnerId }: ClientSelectorProps) {
 								<Link
 									key={partnerId}
 									to={`/pos/${partnerId}/sell`}
-									className="px-4 py-2 bg-sky-600 font-medium text-white rounded-lg"
+									className="px-4 py-2 text-secondary-text bg-secondary hover:bg-secondary-hover font-medium rounded-3xl"
 									onClick={() => setIsOpen(false)}
 								>
 									{partnerName}
