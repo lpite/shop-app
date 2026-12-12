@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 import { useSearch } from "../../hooks/useSearch";
+import { Grid2x2 } from "lucide-react";
 
 export function CatalogDialog() {
 	const [isOpen, setIsOpen] = useState(false);
@@ -8,19 +9,9 @@ export function CatalogDialog() {
 
 	return (
 		<Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
-			<Dialog.Trigger asChild>
-				<button className="flex items-center justify-center h-10 border-2 px-3 gap-3 rounded-lg">
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="16"
-						height="16"
-						fill="currentColor"
-						viewBox="0 0 16 16"
-					>
-						<path d="M9.5 13a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0" />
-					</svg>
-					Каталог
-				</button>
+			<Dialog.Trigger className="flex items-center justify-center h-10 border-2 px-3 gap-3 rounded-2xl">
+				<Grid2x2 />
+				Каталог
 			</Dialog.Trigger>
 			<Dialog.Overlay className="fixed z-10 inset-0 bg-black bg-opacity-25" />
 			<Dialog.Content className="fixed z-10 min-w-3/6 min-h-80 w-3/6 bg-white shadow-lg top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 pt-5 pb-4 px-4 rounded-lg">

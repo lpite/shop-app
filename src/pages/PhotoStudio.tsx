@@ -76,7 +76,7 @@ export default function PhotoStudio() {
 				onClose={() => setPhotoDialogState(null)}
 				state={photoDialogState}
 			/>
-			<div className="flex gap-3 bg-white pb-3">
+			<div className="flex gap-3 bg-white pb-3 pt-2 sticky top-0 z-10">
 				<AddPhotosDialog
 					selectedProduct={selectedProduct}
 					setSelectedProduct={setSelectedProduct}
@@ -226,14 +226,6 @@ function AddPhotosDialog({
 	};
 
 	async function handleSubmit() {
-		setIsSending(true);
-
-		await new Promise((r) => setTimeout(() => r(1), 1000));
-
-		setIsSending(false);
-
-		return;
-
 		if (!selectedProduct || photos.length === 0) return;
 		setIsSending(true);
 		await Promise.all(

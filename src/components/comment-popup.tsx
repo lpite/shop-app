@@ -48,18 +48,22 @@ export default function CommentPopup({
 				)}
 			</Dialog.Trigger>
 			<Dialog.Portal>
-				<Dialog.Overlay className="fixed inset-0 bg-black bg-opacity-25" />
-				<Dialog.Content className="fixed min-w-3/6 min-h-80 w-96 bg-white shadow-lg top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 pt-5 pb-4 px-4 rounded-lg">
+				<Dialog.Overlay className="fixed inset-0 bg-black bg-opacity-70" />
+				<Dialog.Content className="fixed min-w-3/6 min-h-80 w-96 bg-white shadow-lg top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 pt-5 pb-4 px-4 rounded-3xl">
 					<Dialog.Title className="text-2xl pb-3 font-medium">
 						Коментар
 					</Dialog.Title>
 					<textarea
 						value={commentText}
-						disabled={isLoadingComment}
+						disabled={
+							isLoadingComment ||
+							commentText === "Нет документа за сегодня с таким партнером"
+						}
 						onChange={(e) => setCommentText(e.target.value)}
-						className="border-2 rounded-lg shadow-sm outline-none p-2 resize-none w-full h-48 disabled:bg-gray-200"
+						className="border-2 rounded-2xl shadow-sm outline-none p-2 resize-none w-full h-48 disabled:bg-gray-200"
 					></textarea>
 					<div className="mt-4 flex gap-3 justify-end">
+						<Dialog.Close>Cкасувати</Dialog.Close>
 						<button
 							onClick={() => {
 								saveComment();
@@ -71,7 +75,7 @@ export default function CommentPopup({
 							disabled={
 								commentText === "Нет документа за сегодня с таким партнером"
 							}
-							className="bg-green-300 hover:bg-green-200 px-4 py-2 rounded-lg shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed"
+							className="bg-primary hover:bg-primary-hover text-primary-text px-4 py-2 rounded-2xl shadow-md disabled:bg-gray-400 disabled:cursor-not-allowed"
 						>
 							Зберегти
 						</button>
