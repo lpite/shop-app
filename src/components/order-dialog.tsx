@@ -511,6 +511,15 @@ function OrderCreationForm({
 		e.preventDefault();
 		if (customer.restricted) return;
 
+		const productsWithoutPrice = products.some(
+			(p) => !p.price || isNaN(p.price),
+		);
+
+		if (productsWithoutPrice) {
+			toast.error("Ціна не заповнена.");
+			return;
+		}
+
 		createOrder(
 			{
 				...order,
@@ -692,6 +701,7 @@ function OrderCreationForm({
 										required
 										type="number"
 										step="0.01"
+										min="0"
 										value={product.price}
 										onChange={(e) =>
 											handleProductChange(index, "price", e.target.value)
