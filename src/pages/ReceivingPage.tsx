@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
+import { barcodeApi } from "../api/barcode";
 import {
 	receivingApi,
+	type IncomeDocumentDetail,
+	type IncomeDocumentListItem,
 	type IncomeDocumentRow,
 	type ReceivingCatalogProduct,
 } from "../api/receiving";
-import { getBarcodeProductLinks } from "../api/odata";
 import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
 import {
 	useReceivingStore,
@@ -18,75 +20,42 @@ import { Spinner } from "../components/spinner";
 
 export default function ReceivingPage() {
 	const {
-		selectedDocumentId,
-		selectDocument,
+		step,
+		goToStep,
+		localDocument,
+		localCatalog,
+		cachedDocumentList,
+		cacheDocumentList,
 		statusByDocument,
 		lastScannedProductIds,
 		setLastScanned,
 		resetDocument,
 	} = useReceivingStore();
 
-	const { data: documents, isLoading: isLoadingDocuments } = useSWR(
+	// Step 1 data. The fetched list is cached into the store so reopening the
+	// page without connection still lets the user pick a document.
+	const { data: fetchedDocuments, isLoading, error } = useSWR(
 		"receiving/documents",
 		receivingApi.getIncomeDocuments,
 	);
 
+	const documents = fetchedDocuments ?? cachedDocumentList;
+
 	useEffect(() => {
-		if (!documents?.length) return;
-		if (
-			!selectedDocumentId ||
-			!documents.some((d) => d.id === selectedDocumentId)
-		) {
-			selectDocument(documents[0].id);
+		if (fetchedDocuments?.length) {
+			cacheDocumentList(fetchedDocuments);
 		}
-	}, [documents, selectedDocumentId, selectDocument]);
+	}, [fetchedDocuments, cacheDocumentList]);
 
-	const { data: incomeDocument, isLoading: isLoadingDocument } = useSWR(
-		selectedDocumentId ? `receiving/document/${selectedDocumentId}` : null,
-		() => receivingApi.getIncomeDocument(selectedDocumentId),
+	// From step 2 onward everything is read from the local snapshot only —
+	// no refetching, so a dropped connection cannot wipe the page.
+	const catalogById = new Map(
+		localCatalog.map((product) => [product.id, product]),
 	);
-
-	const { data: catalog, isLoading: isLoadingCatalog } = useSWR(
-		"receiving/catalog",
-		receivingApi.getReceivingProducts,
-	);
-
-	const catalogById = new Map((catalog ?? []).map((p) => [p.id, p]));
-
-	const [tab, setTab] = useState<"current" | "summary">("current");
-
-	function switchTab(next: "current" | "summary") {
-		setTab(next);
-		globalThis.scrollTo?.({ top: 0 });
-	}
-
-	useBarcodeScanner({
-		onScanEnd: async (barcode) => {
-			try {
-				const links = await getBarcodeProductLinks(barcode);
-				const productIds = links.map((el) => el.Номенклатура_Key);
-				setLastScanned(productIds);
-				const rows = (incomeDocument?.products ?? []).filter((row) =>
-					productIds.includes(row.productId),
-				);
-				if (rows.length > 0) {
-					if (tab !== "current") setTab("current");
-					globalThis.document
-						.getElementById(`recv-${rows[0].line}`)
-						?.scrollIntoView({ block: "center", behavior: "smooth" });
-				} else {
-					toast.warning("Товар зі штрихкодом не знайдено в документі");
-				}
-			} catch {
-				toast.error("Помилка пошуку штрихкоду");
-			}
-		},
-	});
-
-	const statuses = selectedDocumentId
-		? statusByDocument[selectedDocumentId] ?? {}
+	const statuses = localDocument
+		? statusByDocument[localDocument.id] ?? {}
 		: {};
-	const rows = incomeDocument?.products ?? [];
+	const rows = localDocument?.products ?? [];
 	const doneCount = rows.filter(
 		(row) => (statuses[row.line]?.state ?? "pending") !== "pending",
 	).length;
@@ -102,91 +71,291 @@ export default function ReceivingPage() {
 			entry?.actualStock !== undefined
 		);
 	}).length;
+	const progressText = `${doneCount}/${rows.length}${
+		flaggedCount > 0 ? ` • проблем: ${flaggedCount}` : ""
+	}`;
 
-	return (
-		<main className="mx-auto flex w-full max-w-[1300px] flex-col gap-3 p-2 pb-24">
-			<div className="sticky top-0 z-10 flex flex-col gap-2 border-b-2 bg-gray-100 p-2">
-				<div className="flex items-center gap-2">
-					<h1 className="font-semibold">Приймання</h1>
-					<span className="text-sm text-slate-600">
-						{doneCount}/{rows.length}
-						{flaggedCount > 0 && ` • проблем: ${flaggedCount}`}
-					</span>
-					{selectedDocumentId && (
-						<button
-							className="ml-auto rounded-lg border px-2 py-1 text-sm"
-							onClick={() => {
-								if (confirm("Скинути прогрес по документу?")) {
-									resetDocument(selectedDocumentId);
-								}
-							}}
-						>
-							Скинути
-						</button>
-					)}
-				</div>
-				<label className="flex flex-col gap-1">
-					<span className="text-sm font-medium text-slate-600">Документ</span>
-					<select
-						className="rounded-lg border-2 bg-white px-3 py-2 disabled:bg-gray-200"
-						value={selectedDocumentId}
-						onChange={(e) => selectDocument(e.target.value)}
-						disabled={isLoadingDocuments}
-					>
-						<option value="">Оберіть документ</option>
-						{documents?.map((d) => (
-							<option key={d.id} value={d.id}>
-								{new Date(d.date).toLocaleString("uk-UA")} — {d.sum}
-							</option>
-						))}
-					</select>
-				</label>
-			</div>
+	useBarcodeScanner({
+		onScanEnd: async (barcode) => {
+			if (step !== "check") return;
+			try {
+				const result = await barcodeApi.getProductByBarcode(barcode);
+				const ref = result?.product?.ref;
+				if (!ref) {
+					toast.warning("Товар зі штрихкодом не знайдено");
+					return;
+				}
+				setLastScanned([ref]);
+				const scannedRows = (localDocument?.products ?? []).filter(
+					(row) => row.productId === ref,
+				);
+				if (scannedRows.length > 0) {
+					globalThis.document
+						.getElementById(`recv-${scannedRows[0].line}`)
+						?.scrollIntoView({ block: "center", behavior: "smooth" });
+				} else {
+					toast.warning("Товар зі штрихкодом не знайдено в документі");
+				}
+			} catch {
+				toast.error("Помилка пошуку штрихкоду");
+			}
+		},
+	});
 
-			{(isLoadingDocument || isLoadingCatalog) && <Spinner size={40} />}
+	if (step === "select" || !localDocument) {
+		return (
+			<DocumentSelectStep
+				documents={documents}
+				isLoading={isLoading}
+				loadError={!!error && documents.length === 0}
+				resumeDocument={localDocument}
+				onResume={() => goToStep("check")}
+			/>
+		);
+	}
 
-			{tab === "current" &&
-				incomeDocument &&
-				rows.map((row) => (
-					<ProductCard
-						key={row.line}
-						row={row}
-						catalogProduct={catalogById.get(row.productId)}
-						status={statuses[row.line]?.state ?? "pending"}
-						correction={statuses[row.line]}
-						highlighted={lastScannedProductIds.includes(row.productId)}
-					/>
-				))}
-
-			{tab === "summary" && incomeDocument && rows.length > 0 && (
+	if (step === "review") {
+		return (
+			<main className="mx-auto flex w-full max-w-[1300px] flex-col gap-3 p-2 pb-24">
+				<DocumentStepHeader
+					stepLabel="Приймання — Крок 3/3"
+					progress={progressText}
+					documentDate={new Date(localDocument.date).toLocaleString("uk-UA")}
+					secondary={{
+						label: "← Назад до перевірки",
+						onClick: () => goToStep("check"),
+					}}
+				/>
 				<FinalSummary
 					rows={rows}
 					statuses={statuses}
 					catalogById={catalogById}
 					isComplete={isComplete}
-					documentId={selectedDocumentId}
-					existingComment={incomeDocument.comment}
+					documentId={localDocument.id}
+					existingComment={localDocument.comment}
 				/>
+				<nav className="fixed bottom-0 left-0 z-10 flex w-full border-t-2 bg-white p-2">
+					<button
+						onClick={() => goToStep("check")}
+						className="flex-1 rounded-lg bg-slate-100 py-3 font-semibold"
+					>
+						← Продовжити перевірку
+					</button>
+				</nav>
+				<QuantityChangePopup />
+			</main>
+		);
+	}
+
+	return (
+		<main className="mx-auto flex w-full max-w-[1300px] flex-col gap-3 p-2 pb-24">
+			<DocumentStepHeader
+				stepLabel="Приймання — Крок 2/3"
+				progress={progressText}
+				documentDate={new Date(localDocument.date).toLocaleString("uk-UA")}
+				secondary={{
+					label: "← Змінити документ",
+					onClick: () => {
+						if (confirm("Повернутися до вибору документа? Прогрес збережено.")) {
+							goToStep("select");
+						}
+					},
+				}}
+				reset={{
+					onClick: () => {
+						if (confirm("Скинути прогрес по документу?")) {
+							resetDocument(localDocument.id);
+						}
+					},
+				}}
+			/>
+
+			{rows.map((row) => (
+				<ProductCard
+					key={row.line}
+					row={row}
+					catalogProduct={catalogById.get(row.productId)}
+					status={statuses[row.line]?.state ?? "pending"}
+					correction={statuses[row.line]}
+					highlighted={lastScannedProductIds.includes(row.productId)}
+				/>
+			))}
+
+			{rows.length === 0 && (
+				<div className="rounded-lg border-2 bg-white p-3 text-sm text-slate-600">
+					Документ не містить товарів
+				</div>
 			)}
 
-			<nav className="fixed bottom-0 left-0 z-10 flex w-full gap-2 border-t-2 bg-white p-2">
+			<nav className="fixed bottom-0 left-0 z-10 flex w-full border-t-2 bg-white p-2">
 				<button
-					onClick={() => switchTab("current")}
-					className={`flex-1 rounded-lg py-3 font-semibold ${tab === "current" ? "bg-sky-500 text-white" : "bg-slate-100"}`}
+					onClick={() => {
+						globalThis.scrollTo?.({ top: 0 });
+						goToStep("review");
+					}}
+					className="flex-1 rounded-lg bg-sky-500 py-3 font-semibold text-white"
 				>
-					Поточні ({rows.length - doneCount})
-				</button>
-				<button
-					onClick={() => switchTab("summary")}
-					className={`flex-1 rounded-lg py-3 font-semibold ${tab === "summary" ? "bg-sky-500 text-white" : "bg-slate-100"}`}
-				>
-					Підсумок
-					{flaggedCount > 0 ? ` (${flaggedCount})` : ""}
+					Перегляд та збереження →
 				</button>
 			</nav>
 
 			<QuantityChangePopup />
 		</main>
+	);
+}
+
+function DocumentSelectStep({
+	documents,
+	isLoading,
+	loadError,
+	resumeDocument,
+	onResume,
+}: {
+	documents: IncomeDocumentListItem[];
+	isLoading: boolean;
+	loadError: boolean;
+	resumeDocument: IncomeDocumentDetail | null;
+	onResume: () => void;
+}) {
+	const { startReceiving, statusByDocument } = useReceivingStore();
+	const [startingId, setStartingId] = useState<string | null>(null);
+
+	async function handleSelect(id: string) {
+		setStartingId(id);
+		try {
+			const [document, catalog] = await Promise.all([
+				receivingApi.getIncomeDocument(id),
+				receivingApi.getReceivingProducts(),
+			]);
+			// Only keep catalog entries that are actually in the document so the
+			// local snapshot stays small.
+			const productIds = new Set(
+				document.products.map((row) => row.productId),
+			);
+			startReceiving({
+				documentId: id,
+				document,
+				catalog: catalog.filter((product) => productIds.has(product.id)),
+			});
+		} catch {
+			toast.error(
+				"Не вдалося завантажити документ. Перевірте з'єднання та спробуйте ще раз.",
+			);
+		} finally {
+			setStartingId(null);
+		}
+	}
+
+	return (
+		<main className="mx-auto flex w-full max-w-[1300px] flex-col gap-3 p-2 pb-24">
+			<div className="sticky top-0 z-10 flex flex-col gap-1 border-b-2 bg-gray-100 p-2">
+				<h1 className="font-semibold">Приймання — Крок 1/3</h1>
+				<span className="text-sm text-slate-600">
+					Оберіть документ надходження
+				</span>
+			</div>
+
+			{resumeDocument && (
+				<button
+					onClick={onResume}
+					className="flex flex-col rounded-lg border-2 border-green-500 bg-green-50 p-3 text-left"
+				>
+					<span className="font-semibold">
+						Продовжити приймання від{" "}
+						{new Date(resumeDocument.date).toLocaleString("uk-UA")}
+					</span>
+					<span className="text-sm text-slate-600">
+						{resumeDocument.products.length} товарів • дані збережено локально
+					</span>
+				</button>
+			)}
+
+			{isLoading && documents.length === 0 && <Spinner size={40} />}
+
+			{loadError && (
+				<div className="rounded-lg border-2 border-red-400 bg-red-50 p-3 text-sm">
+					Не вдалося завантажити список документів. Перевірте з'єднання.
+				</div>
+			)}
+
+			{!isLoading && !loadError && documents.length === 0 && (
+				<div className="rounded-lg border-2 bg-white p-3 text-sm text-slate-600">
+					Немає доступних документів надходження
+				</div>
+			)}
+
+			{documents.map((d) => {
+				const progress = statusByDocument[d.id];
+				const done = progress
+					? Object.values(progress).filter((s) => s.state !== "pending").length
+					: 0;
+				return (
+					<button
+						key={d.id}
+						disabled={startingId !== null}
+						onClick={() => handleSelect(d.id)}
+						className="flex items-center justify-between gap-2 rounded-lg border-2 bg-white p-3 text-left disabled:opacity-50"
+					>
+						<span className="flex flex-col">
+							<span className="font-medium">
+								{new Date(d.date).toLocaleString("uk-UA")}
+							</span>
+							{done > 0 && (
+								<span className="text-sm text-green-700">
+									у прогресі: перевірено {done}
+								</span>
+							)}
+						</span>
+						<span className="font-semibold">{d.sum}</span>
+						{startingId === d.id ? <Spinner size={20} /> : <span>→</span>}
+					</button>
+				);
+			})}
+		</main>
+	);
+}
+
+function DocumentStepHeader({
+	stepLabel,
+	progress,
+	documentDate,
+	secondary,
+	reset,
+}: {
+	stepLabel: string;
+	progress?: string;
+	documentDate: string;
+	secondary?: { label: string; onClick: () => void };
+	reset?: { onClick: () => void };
+}) {
+	return (
+		<div className="sticky top-0 z-10 flex flex-col gap-2 border-b-2 bg-gray-100 p-2">
+			<div className="flex items-center gap-2">
+				<h1 className="font-semibold">{stepLabel}</h1>
+				{progress && <span className="text-sm text-slate-600">{progress}</span>}
+				{reset && (
+					<button
+						className="ml-auto rounded-lg border px-2 py-1 text-sm"
+						onClick={reset.onClick}
+					>
+						Скинути
+					</button>
+				)}
+			</div>
+			<div className="flex items-center gap-2">
+				<span className="flex-1 truncate text-sm text-slate-600">
+					{documentDate}
+				</span>
+				{secondary && (
+					<button
+						className="rounded-lg border px-2 py-1 text-sm"
+						onClick={secondary.onClick}
+					>
+						{secondary.label}
+					</button>
+				)}
+			</div>
+		</div>
 	);
 }
 
@@ -357,6 +526,7 @@ function FinalSummary({
 	documentId: string;
 	existingComment: string;
 }) {
+	const { setLocalDocumentComment } = useReceivingStore();
 	const flagged = rows.filter((row) => {
 		const entry = statuses[row.line];
 		return (
@@ -398,10 +568,13 @@ function FinalSummary({
 			}
 			return `№${row.line} ${product?.name ?? row.productId}: ${parts.join("; ")}`;
 		});
-		const text = `[shop-app приймання] ок ${okCount}, проблем ${flagged.length}:\n${lines.join("\n")}`;
+		const text =
+			flagged.length > 0
+				? `[shop-app приймання] ок ${okCount}, проблем ${flagged.length}:\n${lines.join("\n")}`
+				: `[shop-app приймання] ок ${okCount}, проблем 0`;
 		const fullText = existingComment ? `${existingComment}\n${text}` : text;
 
-		if (!confirm("Зберегти проблеми в коментар документа в 1С?")) {
+		if (!confirm("Зберегти результати приймання в коментар документа в 1С?")) {
 			return;
 		}
 		setSaving(true);
@@ -409,6 +582,9 @@ function FinalSummary({
 			const ok = await receivingApi.saveProblemsComment(documentId, fullText);
 			if (ok) {
 				setSaved(true);
+				// Keep the local snapshot's comment in sync so retrying never
+				// appends the same text twice.
+				setLocalDocumentComment(fullText);
 				toast.success("Коментар збережено в 1С");
 			} else {
 				toast.error("Не вдалося зберегти коментар");
@@ -420,75 +596,72 @@ function FinalSummary({
 		}
 	}
 
-	if (flagged.length === 0) {
-		return (
-			<div className="rounded-lg border-2 border-green-500 bg-green-50 p-3">
-				<span className="text-lg font-semibold">
-					{isComplete
-						? `Приймання завершено без проблем (${okCount}/${rows.length})`
-						: `Поки без проблем: ок ${okCount}, залишилось ${pendingCount}`}
-				</span>
-			</div>
-		);
-	}
-
 	return (
-		<div className="rounded-lg border-2 border-amber-500 bg-amber-50 p-3">
+		<div
+			className={`rounded-lg border-2 p-3 ${flagged.length > 0 ? "border-amber-500 bg-amber-50" : "border-green-500 bg-green-50"}`}
+		>
 			<span className="text-lg font-semibold">
 				{isComplete
-					? `Приймання завершено: ок ${okCount}, проблем ${flagged.length}`
+					? flagged.length > 0
+						? `Приймання завершено: ок ${okCount}, проблем ${flagged.length}`
+						: `Приймання завершено без проблем (${okCount}/${rows.length})`
 					: `Перевірено: ок ${okCount}, проблем ${flagged.length}, залишилось ${pendingCount}`}
 			</span>
-			<ul className="mt-2 flex flex-col gap-2">
-				{flagged.map((row) => {
-					const entry = statuses[row.line];
-					const product = catalogById.get(row.productId);
-					const stockBefore =
-						product !== undefined ? product.stock - row.quantity : null;
-					return (
-						<li
-							key={row.line}
-							className="rounded-lg border bg-white p-2 text-sm"
-						>
-							<div className="font-semibold">
-								№{row.line} — {product?.name ?? row.productId}
-							</div>
-							{entry?.actualIncome !== undefined && (
-								<div>
-									Надходження: {row.quantity} →{" "}
-									<span className="text-base font-bold text-amber-700">
-										{entry.actualIncome}
-									</span>{" "}
-									({entry.actualIncome - row.quantity > 0 ? "+" : ""}
-									{entry.actualIncome - row.quantity})
+			{flagged.length > 0 && (
+				<ul className="mt-2 flex flex-col gap-2">
+					{flagged.map((row) => {
+						const entry = statuses[row.line];
+						const product = catalogById.get(row.productId);
+						const stockBefore =
+							product !== undefined ? product.stock - row.quantity : null;
+						return (
+							<li
+								key={row.line}
+								className="rounded-lg border bg-white p-2 text-sm"
+							>
+								<div className="font-semibold">
+									№{row.line} — {product?.name ?? row.productId}
 								</div>
-							)}
-							{entry?.actualStock !== undefined && (
-								<div>
-									Наявність: {stockBefore === null ? "—" : stockBefore} →{" "}
-									<span className="text-base font-bold text-amber-700">
-										{entry.actualStock}
-									</span>{" "}
-									{stockBefore !== null &&
-										`(${entry.actualStock - stockBefore > 0 ? "+" : ""}${entry.actualStock - stockBefore})`}
-								</div>
-							)}
-						</li>
-					);
-				})}
-			</ul>
-			{isComplete && (
-				<button
-					onClick={handleSaveProblems}
-					disabled={saving || saved}
-					className="mt-3 w-full rounded-lg bg-sky-500 py-3 font-semibold text-white disabled:opacity-40"
-				>
-					{saving
-						? "Збереження..."
-						: saved
-							? "Збережено в 1С ✓"
-							: "Зберегти проблеми в 1С (коментар)"}
-				</button>
+								{entry?.actualIncome !== undefined && (
+									<div>
+										Надходження: {row.quantity} →{" "}
+										<span className="text-base font-bold text-amber-700">
+											{entry.actualIncome}
+										</span>{" "}
+										({entry.actualIncome - row.quantity > 0 ? "+" : ""}
+										{entry.actualIncome - row.quantity})
+									</div>
+								)}
+								{entry?.actualStock !== undefined && (
+									<div>
+										Наявність: {stockBefore === null ? "—" : stockBefore} →{" "}
+										<span className="text-base font-bold text-amber-700">
+											{entry.actualStock}
+										</span>{" "}
+										{stockBefore !== null &&
+											`(${entry.actualStock - stockBefore > 0 ? "+" : ""}${entry.actualStock - stockBefore})`}
+									</div>
+								)}
+							</li>
+						);
+					})}
+				</ul>
+			)}
+			<button
+				onClick={handleSaveProblems}
+				disabled={!isComplete || saving || saved}
+				className="mt-3 w-full rounded-lg bg-sky-500 py-3 font-semibold text-white disabled:opacity-40"
+			>
+				{saving
+					? "Збереження..."
+					: saved
+						? "Збережено в 1С ✓"
+						: "Зберегти в 1С (коментар)"}
+			</button>
+			{!isComplete && (
+				<span className="mt-1 block text-center text-sm text-slate-600">
+					Збереження стане доступним, коли всі товари буде перевірено
+				</span>
 			)}
 		</div>
 	);

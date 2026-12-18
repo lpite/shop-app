@@ -1,5 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type {
+	IncomeDocumentDetail,
+	IncomeDocumentListItem,
+	ReceivingCatalogProduct,
+} from "../api/receiving";
+
+export type ReceivingStep = "select" | "check" | "review";
 
 export type ReceivingRowState =
 	| "pending"
@@ -23,13 +30,29 @@ type ReceivingPopup = {
 	newQuantity: number | "";
 } | null;
 
+type StartReceivingParams = {
+	documentId: string;
+	document: IncomeDocumentDetail;
+	catalog: ReceivingCatalogProduct[];
+};
+
 type ReceivingStore = {
+	step: ReceivingStep;
 	selectedDocumentId: string;
+	/** Local snapshot of the selected income document, persists offline. */
+	localDocument: IncomeDocumentDetail | null;
+	/** Catalog snapshot filtered down to products present in the document. */
+	localCatalog: ReceivingCatalogProduct[];
+	/** Last successfully fetched documents list, for offline step 1. */
+	cachedDocumentList: IncomeDocumentListItem[];
 	statusByDocument: Record<string, Record<string, ReceivingRowStatus>>;
 	popup: ReceivingPopup;
 	lastScannedProductIds: string[];
 
-	selectDocument: (id: string) => void;
+	goToStep: (step: ReceivingStep) => void;
+	startReceiving: (params: StartReceivingParams) => void;
+	cacheDocumentList: (documents: IncomeDocumentListItem[]) => void;
+	setLocalDocumentComment: (comment: string) => void;
 	markDone: (documentId: string, line: string) => void;
 	reopenRow: (documentId: string, line: string) => void;
 	openPopup: (popup: NonNullable<ReceivingPopup>) => void;
@@ -43,12 +66,35 @@ type ReceivingStore = {
 export const useReceivingStore = create<ReceivingStore>()(
 	persist(
 		(set) => ({
+			step: "select",
 			selectedDocumentId: "",
+			localDocument: null,
+			localCatalog: [],
+			cachedDocumentList: [],
 			statusByDocument: {},
 			popup: null,
 			lastScannedProductIds: [],
 
-			selectDocument: (id) => set({ selectedDocumentId: id }),
+			goToStep: (step) => set({ step }),
+
+			startReceiving: ({ documentId, document, catalog }) =>
+				set({
+					selectedDocumentId: documentId,
+					localDocument: document,
+					localCatalog: catalog,
+					step: "check",
+					lastScannedProductIds: [],
+				}),
+
+			cacheDocumentList: (documents) =>
+				set({ cachedDocumentList: documents }),
+
+			setLocalDocumentComment: (comment) =>
+				set((state) =>
+					state.localDocument
+						? { localDocument: { ...state.localDocument, comment } }
+						: state,
+				),
 
 			markDone: (documentId, line) =>
 				set((state) => ({
@@ -144,6 +190,11 @@ export const useReceivingStore = create<ReceivingStore>()(
 			name: "receiving-progress",
 			partialize: (state) =>
 				({
+					step: state.step,
+					selectedDocumentId: state.selectedDocumentId,
+					localDocument: state.localDocument,
+					localCatalog: state.localCatalog,
+					cachedDocumentList: state.cachedDocumentList,
 					statusByDocument: state.statusByDocument,
 				}) as ReceivingStore,
 		},
