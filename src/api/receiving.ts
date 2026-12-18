@@ -48,7 +48,7 @@ async function getIncomeDocuments(): Promise<IncomeDocumentListItem[]> {
 		}[];
 	}>({
 		method: "GET",
-		url: `/shop/odata/standard.odata/Document_ПоступлениеТоваровУслуг?$format=json&$top=20&$orderby=Date desc&$select=Ref_Key,Date,Posted,СуммаДокумента&$filter=Posted eq false and Партнер_Key eq guid'${RECEIVING_PARTNER_REF}'`,
+		url: `/shop/odata/standard.odata/Document_ПоступлениеТоваровУслуг?$format=json&$top=20&$orderby=Date desc&$select=Ref_Key,Date,Posted,СуммаДокумента&$filter=Posted eq true`,
 	}).then((r) =>
 		(r.value ?? []).map((document) => ({
 			id: document.Ref_Key,
