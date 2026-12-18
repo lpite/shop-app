@@ -1,14 +1,11 @@
 import { fetcher } from "../utils/fetcher";
 
-// Only unposted income documents from this supplier partner are relevant
-// for receiving (Партнеры = supplier, mapped to Партнер_Key on the document).
-const RECEIVING_PARTNER_REF = "a1365949-a237-11ed-85a7-002191198dd3";
-
 export type IncomeDocumentListItem = {
 	id: string;
 	date: string;
 	posted: boolean;
 	sum: number;
+	notes: string;
 };
 
 export type IncomeDocumentRow = {
@@ -48,13 +45,14 @@ async function getIncomeDocuments(): Promise<IncomeDocumentListItem[]> {
 		}[];
 	}>({
 		method: "GET",
-		url: `/shop/odata/standard.odata/Document_ПоступлениеТоваровУслуг?$format=json&$top=20&$orderby=Date desc&$select=Ref_Key,Date,Posted,СуммаДокумента&$filter=Posted eq true`,
+		url: `/shop/odata/standard.odata/Document_ПоступлениеТоваровУслуг?$format=json&$top=20&$orderby=Date desc&$select=Ref_Key,Date,Posted,СуммаДокумента,Комментарий&$filter=Posted eq true and Партнер_Key ne guid'a1365949-a237-11ed-85a7-002191198dd3'`,
 	}).then((r) =>
 		(r.value ?? []).map((document) => ({
 			id: document.Ref_Key,
 			date: document.Date,
 			posted: document.Posted,
 			sum: document.СуммаДокумента,
+			notes: document.Комментарий,
 		})),
 	);
 }

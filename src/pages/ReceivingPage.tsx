@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import * as Dialog from "@radix-ui/react-dialog";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { barcodeApi } from "../api/barcode";
 import {
@@ -34,10 +35,11 @@ export default function ReceivingPage() {
 
 	// Step 1 data. The fetched list is cached into the store so reopening the
 	// page without connection still lets the user pick a document.
-	const { data: fetchedDocuments, isLoading, error } = useSWR(
-		"receiving/documents",
-		receivingApi.getIncomeDocuments,
-	);
+	const {
+		data: fetchedDocuments,
+		isLoading,
+		error,
+	} = useSWR("receiving/documents", receivingApi.getIncomeDocuments);
 
 	const documents = fetchedDocuments ?? cachedDocumentList;
 
@@ -134,10 +136,10 @@ export default function ReceivingPage() {
 					documentId={localDocument.id}
 					existingComment={localDocument.comment}
 				/>
-				<nav className="fixed bottom-0 left-0 z-10 flex w-full border-t-2 bg-white p-2">
+				<nav className="fixed bottom-0 left-0 z-10 w-full bg-white p-3 shadow-lg">
 					<button
 						onClick={() => goToStep("check")}
-						className="flex-1 rounded-lg bg-slate-100 py-3 font-semibold"
+						className="w-full rounded-full bg-secondary py-4 font-medium text-secondary-text hover:bg-secondary-hover active:bg-secondary-active"
 					>
 						← Продовжити перевірку
 					</button>
@@ -156,7 +158,9 @@ export default function ReceivingPage() {
 				secondary={{
 					label: "← Змінити документ",
 					onClick: () => {
-						if (confirm("Повернутися до вибору документа? Прогрес збережено.")) {
+						if (
+							confirm("Повернутися до вибору документа? Прогрес збережено.")
+						) {
 							goToStep("select");
 						}
 					},
@@ -182,18 +186,18 @@ export default function ReceivingPage() {
 			))}
 
 			{rows.length === 0 && (
-				<div className="rounded-lg border-2 bg-white p-3 text-sm text-slate-600">
+				<div className="rounded-3xl bg-white p-4 text-sm text-slate-600 shadow-sm">
 					Документ не містить товарів
 				</div>
 			)}
 
-			<nav className="fixed bottom-0 left-0 z-10 flex w-full border-t-2 bg-white p-2">
+			<nav className="fixed bottom-0 left-0 z-10 w-full bg-white p-3 shadow-lg">
 				<button
 					onClick={() => {
 						globalThis.scrollTo?.({ top: 0 });
 						goToStep("review");
 					}}
-					className="flex-1 rounded-lg bg-sky-500 py-3 font-semibold text-white"
+					className="w-full rounded-full bg-primary py-4 font-medium text-primary-text hover:bg-primary-hover active:bg-primary-active"
 				>
 					Перегляд та збереження →
 				</button>
@@ -229,9 +233,7 @@ function DocumentSelectStep({
 			]);
 			// Only keep catalog entries that are actually in the document so the
 			// local snapshot stays small.
-			const productIds = new Set(
-				document.products.map((row) => row.productId),
-			);
+			const productIds = new Set(document.products.map((row) => row.productId));
 			startReceiving({
 				documentId: id,
 				document,
@@ -248,8 +250,8 @@ function DocumentSelectStep({
 
 	return (
 		<main className="mx-auto flex w-full max-w-[1300px] flex-col gap-3 p-2 pb-24">
-			<div className="sticky top-0 z-10 flex flex-col gap-1 border-b-2 bg-gray-100 p-2">
-				<h1 className="font-semibold">Приймання — Крок 1/3</h1>
+			<div className="sticky top-0 z-10 flex flex-col gap-1 rounded-b-3xl bg-white px-4 py-2 shadow-sm">
+				<h1 className="text-lg font-medium">Приймання — Крок 1/3</h1>
 				<span className="text-sm text-slate-600">
 					Оберіть документ надходження
 				</span>
@@ -258,9 +260,9 @@ function DocumentSelectStep({
 			{resumeDocument && (
 				<button
 					onClick={onResume}
-					className="flex flex-col rounded-lg border-2 border-green-500 bg-green-50 p-3 text-left"
+					className="flex flex-col rounded-3xl bg-green-100 p-4 text-left shadow-sm hover:bg-green-200 active:bg-green-300"
 				>
-					<span className="font-semibold">
+					<span className="font-medium">
 						Продовжити приймання від{" "}
 						{new Date(resumeDocument.date).toLocaleString("uk-UA")}
 					</span>
@@ -273,13 +275,13 @@ function DocumentSelectStep({
 			{isLoading && documents.length === 0 && <Spinner size={40} />}
 
 			{loadError && (
-				<div className="rounded-lg border-2 border-red-400 bg-red-50 p-3 text-sm">
+				<div className="rounded-3xl bg-red-100 p-4 text-sm text-red-800">
 					Не вдалося завантажити список документів. Перевірте з'єднання.
 				</div>
 			)}
 
 			{!isLoading && !loadError && documents.length === 0 && (
-				<div className="rounded-lg border-2 bg-white p-3 text-sm text-slate-600">
+				<div className="rounded-3xl bg-white p-4 text-sm text-slate-600 shadow-sm">
 					Немає доступних документів надходження
 				</div>
 			)}
@@ -294,20 +296,25 @@ function DocumentSelectStep({
 						key={d.id}
 						disabled={startingId !== null}
 						onClick={() => handleSelect(d.id)}
-						className="flex items-center justify-between gap-2 rounded-lg border-2 bg-white p-3 text-left disabled:opacity-50"
+						className="flex items-center justify-between gap-2 rounded-3xl bg-white p-4 text-left shadow-sm hover:bg-secondary-hover active:bg-secondary-active disabled:opacity-50"
 					>
 						<span className="flex flex-col">
 							<span className="font-medium">
 								{new Date(d.date).toLocaleString("uk-UA")}
 							</span>
 							{done > 0 && (
-								<span className="text-sm text-green-700">
+								<span className="mt-1 w-fit rounded-full bg-secondary px-2 py-0.5 text-sm font-medium text-secondary-text">
 									у прогресі: перевірено {done}
 								</span>
 							)}
 						</span>
 						<span className="font-semibold">{d.sum}</span>
-						{startingId === d.id ? <Spinner size={20} /> : <span>→</span>}
+						<span className="line-clamp-1 w-20">{d.notes}</span>
+						{startingId === d.id ? (
+							<Spinner size={20} />
+						) : (
+							<span className="text-slate-400">→</span>
+						)}
 					</button>
 				);
 			})}
@@ -328,32 +335,62 @@ function DocumentStepHeader({
 	secondary?: { label: string; onClick: () => void };
 	reset?: { onClick: () => void };
 }) {
+	// Collapsed by default: only the title and progress take up space. The
+	// document date and the actions live in a panel that expands on click.
+	const [expanded, setExpanded] = useState(false);
+
 	return (
-		<div className="sticky top-0 z-10 flex flex-col gap-2 border-b-2 bg-gray-100 p-2">
-			<div className="flex items-center gap-2">
-				<h1 className="font-semibold">{stepLabel}</h1>
-				{progress && <span className="text-sm text-slate-600">{progress}</span>}
-				{reset && (
-					<button
-						className="ml-auto rounded-lg border px-2 py-1 text-sm"
-						onClick={reset.onClick}
-					>
-						Скинути
-					</button>
-				)}
-			</div>
-			<div className="flex items-center gap-2">
-				<span className="flex-1 truncate text-sm text-slate-600">
-					{documentDate}
-				</span>
-				{secondary && (
-					<button
-						className="rounded-lg border px-2 py-1 text-sm"
-						onClick={secondary.onClick}
-					>
-						{secondary.label}
-					</button>
-				)}
+		<div className="sticky top-0 z-10 rounded-b-3xl bg-white shadow-sm">
+			<h1 className="text-lg font-medium">
+				<button
+					type="button"
+					aria-expanded={expanded}
+					onClick={() => setExpanded((value) => !value)}
+					className="flex w-full items-center gap-2 px-4 py-2 text-left"
+				>
+					<span>{stepLabel}</span>
+					{progress && (
+						<span className="rounded-full bg-secondary px-3 py-0.5 text-sm font-medium text-secondary-text">
+							{progress}
+						</span>
+					)}
+					<ChevronDown
+						className={`ml-auto h-5 w-5 text-slate-500 transition-transform duration-200 ${
+							expanded ? "rotate-180" : ""
+						}`}
+					/>
+				</button>
+			</h1>
+			<div
+				className={`grid transition-[grid-template-rows] duration-200 ${
+					expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+				}`}
+			>
+				<div className="overflow-hidden">
+					<div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+						<span className="text-sm text-slate-600">{documentDate}</span>
+						{(reset || secondary) && (
+							<div className="ml-auto flex gap-2">
+								{reset && (
+									<button
+										className="rounded-full bg-secondary px-4 py-1.5 text-sm font-medium text-secondary-text hover:bg-secondary-hover active:bg-secondary-active"
+										onClick={reset.onClick}
+									>
+										Скинути
+									</button>
+								)}
+								{secondary && (
+									<button
+										className="rounded-full border border-slate-300 px-4 py-1.5 text-sm font-medium hover:bg-slate-100"
+										onClick={secondary.onClick}
+									>
+										{secondary.label}
+									</button>
+								)}
+							</div>
+						)}
+					</div>
+				</div>
 			</div>
 		</div>
 	);
@@ -388,6 +425,12 @@ function ProductCard({
 		useReceivingStore();
 
 	const isDone = status !== "pending";
+	const hasIssue =
+		status === "income_issue" ||
+		status === "stock_issue" ||
+		status === "both_issues" ||
+		correction?.actualIncome !== undefined ||
+		correction?.actualStock !== undefined;
 	const stockBefore = catalogProduct
 		? catalogProduct.stock - row.quantity
 		: null;
@@ -408,92 +451,114 @@ function ProductCard({
 	return (
 		<div
 			id={`recv-${row.line}`}
-			className={`flex flex-col gap-2 rounded-lg border-2 p-2 ${isDone ? "select-none" : ""} ${status === "done" ? "bg-green-200 opacity-60" : ""} ${status === "income_issue" || status === "stock_issue" || status === "both_issues" || correction?.actualIncome !== undefined || correction?.actualStock !== undefined ? "border-amber-500" : ""} ${highlighted ? "bg-fuchsia-100" : ""}`}
+			className={`flex flex-col gap-3 rounded-3xl p-4 shadow-sm ${
+				status === "done"
+					? "select-none bg-green-100"
+					: hasIssue
+						? "bg-amber-100"
+						: "bg-white"
+			} ${highlighted ? "!bg-secondary" : ""}`}
 		>
-			<div className="flex gap-2">
-				<span>№{row.line}</span>
+			<div className="flex items-center gap-2">
+				<span className="text-sm text-slate-500">№{row.line}</span>
 				<span className="flex-1 font-medium">
 					{catalogProduct?.searchCode ?? "—"}
 				</span>
-				<span className="font-semibold">{catalogProduct?.code ?? ""}</span>
+				<span className="font-semibold text-slate-700">
+					{catalogProduct?.code ?? ""}
+				</span>
 			</div>
 			<div className="flex gap-2">
-				<span className="text-xl">{catalogProduct?.name ?? row.productId}</span>
+				<span className="text-xl font-medium">
+					{catalogProduct?.name ?? row.productId}
+				</span>
 			</div>
 			{!catalogProduct && (
-				<span className="text-sm text-red-600">
+				<span className="text-sm text-red-700">
 					Товар не знайдено в каталозі
 				</span>
 			)}
-			<div className="flex h-14 border-b-2">
+			<div className="flex min-h-14 gap-2 rounded-2xl bg-slate-100 p-2">
 				<div className="flex flex-1 flex-col">
-					<span className="text-sm text-gray-700">Місце</span>
-					<span>{catalogProduct?.place1 ?? "—"}</span>
+					<span className="text-xs text-slate-600">Місце</span>
+					<span className="font-medium">{catalogProduct?.place1 ?? "—"}</span>
 				</div>
 				<div className="flex flex-1 flex-col">
-					<span className="text-sm text-gray-700">Місце</span>
-					<span>
-						{catalogProduct?.place2 ?? ""} {catalogProduct?.place3 ?? ""}
+					<span className="text-xs text-slate-600">Місце</span>
+					<span className="font-medium">
+						{catalogProduct?.place2 ?? ""}
+						{catalogProduct?.place3 ? (
+							<>
+								<br />
+								{catalogProduct?.place3}
+							</>
+						) : (
+							""
+						)}
 					</span>
 				</div>
 			</div>
 			<div className="flex flex-row gap-2">
 				<div className="flex flex-1 flex-col">
-					<span className="text-sm text-gray-700">Надходження</span>
+					<span className="text-sm text-slate-600">Надходження</span>
 					{correction?.actualIncome !== undefined ? (
 						<>
 							<span className="text-sm text-slate-500 line-through">
 								{row.quantity}
 							</span>
-							<span className="text-3xl font-bold text-amber-700">
+							<span className="text-2xl font-semibold text-amber-800">
 								{correction.actualIncome}
 							</span>
 						</>
 					) : (
-						<span className="text-xl">{row.quantity}</span>
+						<span className="text-2xl font-medium">{row.quantity}</span>
 					)}
 				</div>
 				<div className="flex flex-1 flex-col">
-					<span className="text-sm text-gray-700">В наявності</span>
+					<span className="text-sm text-slate-600">В наявності</span>
 					{correction?.actualStock !== undefined ? (
 						<>
 							<span className="text-sm text-slate-500 line-through">
-								{stockBefore === null ? "—" : stockBefore}
+								{stockBefore === null ? "—" : stockBefore.toFixed(2)}
 							</span>
-							<span className="text-3xl font-bold text-amber-700">
-								{correction.actualStock}
+							<span className="text-2xl font-semibold text-amber-800">
+								{correction.actualStock.toFixed(2)}
 							</span>
 						</>
 					) : (
-						<span className="text-xl">
-							{stockBefore === null ? "—" : stockBefore}
+						<span className="text-2xl font-medium">
+							{stockBefore === null ? "—" : stockBefore.toFixed(2)}
 						</span>
 					)}
 				</div>
 				<div className="flex flex-1 flex-col">
-					<span className="text-sm text-gray-700">Загалом</span>
-					<span className="text-xl">
+					<span className="text-sm text-slate-600">Загалом</span>
+					<span className="text-2xl font-medium">
 						{catalogProduct ? catalogProduct.stock : "—"}
 					</span>
 				</div>
 			</div>
 			<div className="flex flex-wrap gap-2">
 				<button
-					className="flex-1 rounded-xl border-2 disabled:opacity-40"
+					className="flex-1 rounded-full border border-slate-300 py-3 text-sm font-medium hover:bg-slate-100 disabled:opacity-40"
 					disabled={status === "done"}
 					onClick={() => handleProblem("income")}
 				>
 					Проблема надходження
 				</button>
 				<button
-					className="flex-1 rounded-xl border-2 disabled:opacity-40"
+					className="flex-1 rounded-full border border-slate-300 py-3 text-sm font-medium hover:bg-slate-100 disabled:opacity-40"
 					disabled={status === "done"}
 					onClick={() => handleProblem("stock")}
 				>
 					Проблема наявність
 				</button>
 				<button
-					className={`mt-6 w-full rounded-lg py-2 ${isDone ? "bg-slate-300" : "bg-green-400"}`}
+					className={`mt-4 w-full rounded-full py-3 font-medium ${
+						isDone
+							? "bg-secondary text-secondary-text hover:bg-secondary-hover active:bg-secondary-active"
+							: "bg-primary text-primary-text hover:bg-primary-hover active:bg-primary-active"
+					}`}
 					onClick={() => {
 						if (isDone) {
 							if (confirm("Повернути рядок в роботу?")) {
@@ -526,7 +591,7 @@ function FinalSummary({
 	documentId: string;
 	existingComment: string;
 }) {
-	const { setLocalDocumentComment } = useReceivingStore();
+	const { finishReceiving } = useReceivingStore();
 	const flagged = rows.filter((row) => {
 		const entry = statuses[row.line];
 		return (
@@ -543,7 +608,6 @@ function FinalSummary({
 		).length - flagged.length;
 	const pendingCount = rows.length - okCount - flagged.length;
 	const [saving, setSaving] = useState(false);
-	const [saved, setSaved] = useState(false);
 
 	async function handleSaveProblems() {
 		const lines = flagged.map((row) => {
@@ -570,27 +634,25 @@ function FinalSummary({
 		});
 		const text =
 			flagged.length > 0
-				? `[shop-app приймання] ок ${okCount}, проблем ${flagged.length}:\n${lines.join("\n")}`
-				: `[shop-app приймання] ок ${okCount}, проблем 0`;
+				? `[приймання] ок ${okCount}, проблем ${flagged.length}:\n${lines.join("\n")}`
+				: `[приймання] ок ${okCount}, проблем 0`;
 		const fullText = existingComment ? `${existingComment}\n${text}` : text;
 
-		if (!confirm("Зберегти результати приймання в коментар документа в 1С?")) {
+		if (!confirm("Зберегти результати приймання?")) {
 			return;
 		}
 		setSaving(true);
 		try {
 			const ok = await receivingApi.saveProblemsComment(documentId, fullText);
 			if (ok) {
-				setSaved(true);
-				// Keep the local snapshot's comment in sync so retrying never
-				// appends the same text twice.
-				setLocalDocumentComment(fullText);
-				toast.success("Коментар збережено в 1С");
+				toast.success("Результат збережено");
+				globalThis.scrollTo?.({ top: 0 });
+				finishReceiving(documentId);
 			} else {
-				toast.error("Не вдалося зберегти коментар");
+				toast.error("Не вдалося зберегти результат");
 			}
 		} catch {
-			toast.error("Не вдалося зберегти коментар");
+			toast.error("Не вдалося зберегти результат");
 		} finally {
 			setSaving(false);
 		}
@@ -598,9 +660,11 @@ function FinalSummary({
 
 	return (
 		<div
-			className={`rounded-lg border-2 p-3 ${flagged.length > 0 ? "border-amber-500 bg-amber-50" : "border-green-500 bg-green-50"}`}
+			className={`rounded-3xl p-4 shadow-sm ${
+				flagged.length > 0 ? "bg-amber-100" : "bg-green-100"
+			}`}
 		>
-			<span className="text-lg font-semibold">
+			<span className="text-lg font-medium">
 				{isComplete
 					? flagged.length > 0
 						? `Приймання завершено: ок ${okCount}, проблем ${flagged.length}`
@@ -608,7 +672,7 @@ function FinalSummary({
 					: `Перевірено: ок ${okCount}, проблем ${flagged.length}, залишилось ${pendingCount}`}
 			</span>
 			{flagged.length > 0 && (
-				<ul className="mt-2 flex flex-col gap-2">
+				<ul className="mt-3 flex flex-col gap-2">
 					{flagged.map((row) => {
 						const entry = statuses[row.line];
 						const product = catalogById.get(row.productId);
@@ -617,15 +681,15 @@ function FinalSummary({
 						return (
 							<li
 								key={row.line}
-								className="rounded-lg border bg-white p-2 text-sm"
+								className="rounded-2xl bg-white p-3 text-sm shadow-sm"
 							>
-								<div className="font-semibold">
+								<div className="font-medium">
 									№{row.line} — {product?.name ?? row.productId}
 								</div>
 								{entry?.actualIncome !== undefined && (
 									<div>
 										Надходження: {row.quantity} →{" "}
-										<span className="text-base font-bold text-amber-700">
+										<span className="font-semibold text-amber-800">
 											{entry.actualIncome}
 										</span>{" "}
 										({entry.actualIncome - row.quantity > 0 ? "+" : ""}
@@ -635,7 +699,7 @@ function FinalSummary({
 								{entry?.actualStock !== undefined && (
 									<div>
 										Наявність: {stockBefore === null ? "—" : stockBefore} →{" "}
-										<span className="text-base font-bold text-amber-700">
+										<span className="font-semibold text-amber-800">
 											{entry.actualStock}
 										</span>{" "}
 										{stockBefore !== null &&
@@ -649,14 +713,10 @@ function FinalSummary({
 			)}
 			<button
 				onClick={handleSaveProblems}
-				disabled={!isComplete || saving || saved}
-				className="mt-3 w-full rounded-lg bg-sky-500 py-3 font-semibold text-white disabled:opacity-40"
+				disabled={!isComplete || saving}
+				className="mt-3 w-full rounded-full bg-primary py-4 font-medium text-primary-text hover:bg-primary-hover active:bg-primary-active disabled:bg-primary-disabled disabled:text-primary-disabledText"
 			>
-				{saving
-					? "Збереження..."
-					: saved
-						? "Збережено в 1С ✓"
-						: "Зберегти в 1С (коментар)"}
+				{saving ? "Збереження..." : "Зберегти"}
 			</button>
 			{!isComplete && (
 				<span className="mt-1 block text-center text-sm text-slate-600">
@@ -695,24 +755,28 @@ function QuantityChangePopup() {
 			onOpenChange={(open) => !open && requestClose()}
 		>
 			<Dialog.Portal>
-				<Dialog.Overlay className="fixed inset-0 z-50 bg-black bg-opacity-75" />
-				<Dialog.Content className="fixed start-1/2 top-1/2 z-50 flex h-5/6 w-11/12 -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg bg-white pb-4 shadow-lg">
-					<Dialog.Title className="rounded-lg bg-gray-100 py-4 pl-4 text-xl">
+				<Dialog.Overlay className="fixed inset-0 z-50 bg-black bg-opacity-50" />
+				<Dialog.Content className="fixed start-1/2 top-1/2 z-50 flex h-5/6 w-11/12 -translate-x-1/2 -translate-y-1/2 flex-col rounded-[28px] bg-white pb-4 shadow-2xl">
+					<Dialog.Title className="rounded-t-[28px] bg-secondary px-6 py-5 text-xl font-medium text-secondary-text">
 						{popup?.type === "stock"
 							? "Зміна кількості наявності"
 							: "Зміна кількості надходження"}
 					</Dialog.Title>
 					<div className="flex h-full flex-col">
-						<div className="flex flex-col border-b-2 px-2 py-2">
-							<span>
+						<div className="flex flex-col gap-1 p-3">
+							<span className="text-sm text-slate-600">
 								{popup?.type === "stock"
 									? "Мало бути в наявності"
 									: "Мало прийти"}
 							</span>
-							<span className="text-3xl">{popup?.oldQuantity ?? 0}</span>
+							<span className="text-4xl font-medium">
+								{popup?.oldQuantity ?? 0}
+							</span>
 						</div>
-						<div className="flex flex-col px-2 pt-3">
-							<span>{popup?.type === "stock" ? "В наявності" : "Прийшло"}</span>
+						<div className="flex flex-col gap-2 p-3 pt-1">
+							<span className="text-sm text-slate-600">
+								{popup?.type === "stock" ? "В наявності" : "Прийшло"}
+							</span>
 							<input
 								type="number"
 								min={0}
@@ -726,20 +790,20 @@ function QuantityChangePopup() {
 									}
 									setPopupQuantity(Number(raw));
 								}}
-								className="border-2 text-3xl"
+								className="rounded-2xl border-2 border-slate-200 p-3 text-4xl font-medium focus:border-primary focus:outline-none"
 							/>
 						</div>
-						<div className="flex w-full gap-3 p-2">
+						<div className="flex w-full gap-3 p-3">
 							<button
 								onClick={requestClose}
-								className="flex-1 rounded-lg border-2 py-3"
+								className="flex-1 rounded-full border border-slate-300 py-3 font-medium hover:bg-slate-100"
 							>
 								Скасувати
 							</button>
 							<button
 								onClick={savePopup}
 								disabled={!isValid}
-								className="flex-1 rounded-lg border-2 bg-sky-500 py-3 disabled:opacity-40"
+								className="flex-1 rounded-full bg-primary py-3 font-medium text-primary-text hover:bg-primary-hover active:bg-primary-active disabled:bg-primary-disabled disabled:text-primary-disabledText"
 							>
 								Зберегти
 							</button>

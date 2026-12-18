@@ -52,7 +52,11 @@ type ReceivingStore = {
 	goToStep: (step: ReceivingStep) => void;
 	startReceiving: (params: StartReceivingParams) => void;
 	cacheDocumentList: (documents: IncomeDocumentListItem[]) => void;
-	setLocalDocumentComment: (comment: string) => void;
+	/**
+	 * Called after results are saved to 1C: drop the local snapshot and the
+	 * row progress for the document and return to document selection.
+	 */
+	finishReceiving: (documentId: string) => void;
 	markDone: (documentId: string, line: string) => void;
 	reopenRow: (documentId: string, line: string) => void;
 	openPopup: (popup: NonNullable<ReceivingPopup>) => void;
@@ -86,15 +90,21 @@ export const useReceivingStore = create<ReceivingStore>()(
 					lastScannedProductIds: [],
 				}),
 
-			cacheDocumentList: (documents) =>
-				set({ cachedDocumentList: documents }),
+			cacheDocumentList: (documents) => set({ cachedDocumentList: documents }),
 
-			setLocalDocumentComment: (comment) =>
-				set((state) =>
-					state.localDocument
-						? { localDocument: { ...state.localDocument, comment } }
-						: state,
-				),
+			finishReceiving: (documentId) =>
+				set((state) => {
+					const statusByDocument = { ...state.statusByDocument };
+					delete statusByDocument[documentId];
+					return {
+						step: "select",
+						selectedDocumentId: "",
+						localDocument: null,
+						localCatalog: [],
+						statusByDocument,
+						lastScannedProductIds: [],
+					};
+				}),
 
 			markDone: (documentId, line) =>
 				set((state) => ({
