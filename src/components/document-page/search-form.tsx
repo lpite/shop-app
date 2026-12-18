@@ -5,7 +5,7 @@ import { useHotkey } from "@tanstack/react-hotkeys";
 
 export default function SearchForm() {
 	const [exactSearch, setExactSearch] = useState(false);
-	const [onlyInStock, setOnlyInStock] = useState(false);
+	const [onlyInStock, _] = useState(false);
 	//@TODO виправити пошук по тільки наявним
 	const {
 		setQuery,
