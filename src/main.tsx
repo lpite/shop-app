@@ -37,6 +37,7 @@ const PriceTagsPage = lazy(() => import("./pages/PriceTags.tsx"));
 const StoragePlaceLabelsPage = lazy(
 	() => import("./pages/StoragePlaceLabels.tsx"),
 );
+const ReceivingPage = lazy(() => import("./pages/ReceivingPage.tsx"));
 
 createRoot(document.getElementById("root")!).render(
 	<StrictMode>
@@ -112,6 +113,14 @@ createRoot(document.getElementById("root")!).render(
 						component={() => (
 							<Suspense fallback={<Spinner size={40} />}>
 								<StoragePlaceLabelsPage />
+							</Suspense>
+						)}
+					/>
+					<Route
+						path="/receiving"
+						component={() => (
+							<Suspense fallback={<Spinner size={40} />}>
+								<ReceivingPage />
 							</Suspense>
 						)}
 					/>
