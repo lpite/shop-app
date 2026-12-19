@@ -1,27 +1,23 @@
-import { Dispatch, SetStateAction } from "react";
-
 class BarcodeState {
-	//@ts-expect-error its okay.
-	private changeOpenState: Dispatch<SetStateAction<boolean>>;
-	//@ts-expect-error its okay.
-	private barcodeState: Dispatch<SetStateAction<string | undefined>>;
+	private openHandler: ((barcode: string) => void) | null = null;
+	private closeHandler: (() => void) | null = null;
 
-	register(s: typeof this.changeOpenState, b: typeof this.barcodeState) {
-		this.changeOpenState = s;
-		this.barcodeState = b;
+	register(open: (barcode: string) => void, close: () => void) {
+		this.openHandler = open;
+		this.closeHandler = close;
 	}
 
 	openPopup(barcode: string) {
-		if (this.changeOpenState) {
-			this.changeOpenState(true);
-			this.barcodeState(barcode);
+		if (this.openHandler) {
+			this.openHandler(barcode);
 		} else {
 			console.error("something wrong ");
 		}
 	}
+
 	closePopup() {
-		if (this.changeOpenState) {
-			this.changeOpenState(false);
+		if (this.closeHandler) {
+			this.closeHandler();
 		} else {
 			console.error("something wrong");
 		}
