@@ -10,6 +10,8 @@ export type BarcodeLookupResult = {
 		brand: string;
 		places: string[];
 		price: number;
+		photoUrl: string;
+		units: string;
 	} | null;
 	characteristic: unknown;
 	packaging: unknown;
