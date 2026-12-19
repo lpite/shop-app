@@ -42,6 +42,7 @@ async function getIncomeDocuments(): Promise<IncomeDocumentListItem[]> {
 			Date: string;
 			Posted: boolean;
 			СуммаДокумента: number;
+			Комментарий: string;
 		}[];
 	}>({
 		method: "GET",
