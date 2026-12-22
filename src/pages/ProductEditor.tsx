@@ -267,7 +267,7 @@ function PlaceSearchMode() {
 	const trimmedProductQuery = debouncedProductQuery.trim();
 	const filteredProducts = trimmedProductQuery.length
 		? (products ?? [])
-				.filter((el) => filterProducts(el, trimmedProductQuery, false, false))
+				.filter((el) => filterProducts(el, trimmedProductQuery, false, true))
 				.slice(0, 50)
 		: [];
 
@@ -365,7 +365,20 @@ function PlaceSearchMode() {
 				return;
 			}
 
-			if (!selectedPlace) {
+			if (barcode.startsWith("0_")) {
+				const placeId =
+					barcode.split("_").length === 3 ? barcode.slice(5) : barcode.slice(2);
+				const place = storageCells?.find((c) => c.Номер === placeId);
+				if (!place) {
+					toast.error("Не знайдено місце про штрихкоду");
+					return;
+				}
+				setSelectedPlace(place);
+				toast.success("Місце обрано");
+				return;
+			}
+
+			if (!selectedPlace && !barcode.startsWith("0_")) {
 				toast.error("Спочатку оберіть місце зберігання");
 				return;
 			}

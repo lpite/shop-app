@@ -9,11 +9,13 @@ export type StorageCell = {
 	IsFolder: boolean;
 	Parent_Key: string;
 	DeletionMark: boolean;
+	//TODO rename to proper name
+	Номер: string;
 };
 
 async function getStorageCells() {
 	return fetcher<any>({
-		url: "/shop/odata/standard.odata/Catalog_СкладскиеЯчейки?$format=json&$select=Ref_Key,Parent_Key,Description,Code,IsFolder,DeletionMark",
+		url: "/shop/odata/standard.odata/Catalog_СкладскиеЯчейки?$format=json&$select=Ref_Key,Parent_Key,Description,Code,IsFolder,DeletionMark,Номер",
 		method: "GET",
 	}).then((r) => getOdataValue<StorageCell[]>(r));
 }

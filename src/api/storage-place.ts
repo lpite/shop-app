@@ -6,6 +6,8 @@ export type StoragePlace = {
 	isFolder: boolean;
 	deletionMark: boolean;
 	parentId: number | null;
+	ref: string;
+	parentRef: string | null;
 };
 
 function getList() {

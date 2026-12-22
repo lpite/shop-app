@@ -11,95 +11,77 @@ import {
 } from "lucide-react";
 
 import { StoragePlace } from "../api/storage-place";
-
-type PlaceNode = {
-	place: StoragePlace;
-	children: PlaceNode[];
-};
-
-function buildTree(places: StoragePlace[]): PlaceNode[] {
-	const nodes = new Map<number, PlaceNode>();
-	for (const place of places) {
-		nodes.set(place.id, { place, children: [] });
-	}
-
-	const roots: PlaceNode[] = [];
-	for (const node of nodes.values()) {
-		const parent =
-			node.place.parentId != null ? nodes.get(node.place.parentId) : undefined;
-		if (parent && parent !== node) {
-			parent.children.push(node);
-		} else {
-			roots.push(node);
-		}
-	}
-
-	const byName = (a: PlaceNode, b: PlaceNode) =>
-		a.place.name.localeCompare(b.place.name);
-	roots.sort(byName);
-	for (const node of nodes.values()) node.children.sort(byName);
-
-	return roots;
-}
-
-function filterTree(nodes: PlaceNode[], query: string): PlaceNode[] {
-	const q = query.trim().toLowerCase();
-	if (!q) return nodes;
-
-	const result: PlaceNode[] = [];
-	for (const node of nodes) {
-		if (node.place.name.toLowerCase().includes(q)) {
-			result.push(node);
-			continue;
-		}
-		const children = filterTree(node.children, query);
-		if (children.length) result.push({ ...node, children });
-	}
-	return result;
-}
-
-function collectPlaces(nodes: PlaceNode[]): StoragePlace[] {
-	const result: StoragePlace[] = [];
-	for (const node of nodes) {
-		if (!node.place.isFolder) result.push(node.place);
-		result.push(...collectPlaces(node.children));
-	}
-	return result;
-}
+import { Code128Barcode } from "../components/code128-barcode";
+import {
+	MAX_LABEL_CM,
+	MIN_LABEL_CM,
+	type LabelCodeType,
+	useStoragePlaceLabelsStore,
+} from "../stores/storage-place-labels-store";
+import {
+	buildStoragePlaceTree,
+	collectStoragePlaces,
+	type StoragePlaceNode,
+	filterStoragePlaceTree,
+	storagePlaceKey,
+} from "../utils/storagePlaceTree";
 
 export default function StoragePlaceLabelsPage() {
 	const { data: places, isLoading } = useSWR(
 		"api/storage-places",
 		StoragePlace.getList,
 	);
+	const codeType = useStoragePlaceLabelsStore((state) => state.codeType);
+	const widthCm = useStoragePlaceLabelsStore((state) => state.widthCm);
+	const heightCm = useStoragePlaceLabelsStore((state) => state.heightCm);
+	const setCodeType = useStoragePlaceLabelsStore((state) => state.setCodeType);
+	const setWidthCm = useStoragePlaceLabelsStore((state) => state.setWidthCm);
+	const setHeightCm = useStoragePlaceLabelsStore((state) => state.setHeightCm);
+	const skipNameParts = useStoragePlaceLabelsStore(
+		(state) => state.skipNameParts,
+	);
+	const setSkipNameParts = useStoragePlaceLabelsStore(
+		(state) => state.setSkipNameParts,
+	);
+
 	const [query, setQuery] = useState("");
-	const [selected, setSelected] = useState<Record<number, boolean>>({});
-	const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
+	const [selected, setSelected] = useState<Record<string, boolean>>({});
+	// Folders start collapsed and open on click
+	const [expandedFolders, setExpandedFolders] = useState<
+		Record<string, boolean>
+	>({});
 
-	const tree = useMemo(
-		() => buildTree((places ?? []).filter((place) => !place.deletionMark)),
-		[places],
+	const tree = useMemo(() => buildStoragePlaceTree(places ?? []), [places]);
+	const visibleTree = useMemo(
+		() => filterStoragePlaceTree(tree, query),
+		[tree, query],
 	);
-	const visibleTree = useMemo(() => filterTree(tree, query), [tree, query]);
 
-	const selectedPlaces = (places ?? []).filter(
-		(place) => selected[place.id] && !place.isFolder,
+	// Labels are printed in the same order as the tree
+	const selectedPlaces = useMemo(
+		() =>
+			collectStoragePlaces(tree).filter(
+				(place) => selected[storagePlaceKey(place)],
+			),
+		[tree, selected],
 	);
 
-	function togglePlace(id: number) {
-		setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
+	function togglePlace(key: string) {
+		setSelected((prev) => ({ ...prev, [key]: !prev[key] }));
 	}
 
 	function selectVisible() {
 		setSelected((prev) => {
 			const next = { ...prev };
-			for (const place of collectPlaces(visibleTree)) next[place.id] = true;
+			for (const place of collectStoragePlaces(visibleTree)) {
+				next[storagePlaceKey(place)] = true;
+			}
 			return next;
 		});
 	}
 
 	return (
-		<main className="flex h-full flex-col overflow-hidden print:h-auto print:overflow-visible">
+		<main className="flex h-full flex-col overflow-hidden print:h-auto print:overflow-visible print:p-3">
 			<div className="print:hidden sticky top-0 z-10 bg-white border-b-2 p-2 flex flex-wrap items-center gap-2">
 				<label className="flex items-center gap-2 border-2 rounded-lg px-2 h-9">
 					<Search className="size-4 text-gray-500" />
@@ -118,6 +100,37 @@ export default function StoragePlaceLabelsPage() {
 					Обрати всі
 				</button>
 				<div className="grow" />
+				<input
+					value={skipNameParts}
+					onChange={(e) => setSkipNameParts(e.target.value)}
+				/>
+				<select
+					className="border-2 rounded-lg px-2 h-9"
+					aria-label="Тип коду"
+					value={codeType}
+					onChange={(e) => setCodeType(e.target.value as LabelCodeType)}
+				>
+					<option value="qr">QR-код</option>
+					<option value="barcode">Штрих-код</option>
+				</select>
+				<label className="flex items-center gap-1 border-2 rounded-lg px-2 h-9">
+					<span className="text-sm text-gray-600">Ширина</span>
+					<SizeInput
+						label="Ширина мітки в сантиметрах"
+						value={widthCm}
+						onChange={setWidthCm}
+					/>
+					<span className="text-sm text-gray-600">см</span>
+				</label>
+				<label className="flex items-center gap-1 border-2 rounded-lg px-2 h-9">
+					<span className="text-sm text-gray-600">Висота</span>
+					<SizeInput
+						label="Висота мітки в сантиметрах"
+						value={heightCm}
+						onChange={setHeightCm}
+					/>
+					<span className="text-sm text-gray-600">см</span>
+				</label>
 				<span className="text-sm text-gray-600">
 					{selectedPlaces.length} міток
 				</span>
@@ -151,15 +164,15 @@ export default function StoragePlaceLabelsPage() {
 					) : null}
 					{visibleTree.map((node) => (
 						<PlaceTreeItem
-							key={node.place.id}
+							key={storagePlaceKey(node.place)}
 							node={node}
 							depth={0}
 							selected={selected}
-							collapsed={collapsed}
+							expandedFolders={expandedFolders}
 							forceExpanded={!!query.trim()}
 							onTogglePlace={togglePlace}
-							onToggleFolder={(id) =>
-								setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }))
+							onToggleFolder={(key) =>
+								setExpandedFolders((prev) => ({ ...prev, [key]: !prev[key] }))
 							}
 						/>
 					))}
@@ -171,9 +184,18 @@ export default function StoragePlaceLabelsPage() {
 							Оберіть місця для друку міток
 						</div>
 					) : null}
-					<div className="grid grid-cols-3 justify-items-start print:justify-content-center">
+					<div
+						className="grid gap-0.5 justify-items-start"
+						style={{ gridTemplateColumns: `repeat(auto-fill, ${widthCm}cm)` }}
+					>
 						{selectedPlaces.map((place) => (
-							<StoragePlaceLabel key={place.id} place={place} />
+							<StoragePlaceLabel
+								key={storagePlaceKey(place)}
+								place={place}
+								codeType={codeType}
+								widthCm={widthCm}
+								heightCm={heightCm}
+							/>
 						))}
 					</div>
 				</section>
@@ -182,44 +204,98 @@ export default function StoragePlaceLabelsPage() {
 	);
 }
 
+type SizeInputProps = {
+	label: string;
+	value: number;
+	onChange: (value: number) => void;
+};
+
+function SizeInput({ label, value, onChange }: SizeInputProps) {
+	// The field keeps what is being typed (like "2.") until it is a whole valid size
+	const [draft, setDraft] = useState<string | null>(null);
+
+	function handleText(text: string) {
+		const size = Number(text);
+		const isValid =
+			text.trim() !== "" &&
+			Number.isFinite(size) &&
+			size >= MIN_LABEL_CM &&
+			size <= MAX_LABEL_CM;
+		setDraft(isValid && size !== value ? null : text);
+		if (isValid) onChange(size);
+	}
+
+	return (
+		<input
+			type="number"
+			inputMode="decimal"
+			min={MIN_LABEL_CM}
+			max={MAX_LABEL_CM}
+			step={0.1}
+			aria-label={label}
+			className="outline-none w-14"
+			value={draft ?? String(value)}
+			onChange={(e) => handleText(e.target.value)}
+			onBlur={() => setDraft(null)}
+		/>
+	);
+}
+
 type PlaceTreeItemProps = {
-	node: PlaceNode;
+	node: StoragePlaceNode;
 	depth: number;
-	selected: Record<number, boolean>;
-	collapsed: Record<number, boolean>;
+	selected: Record<string, boolean>;
+	expandedFolders: Record<string, boolean>;
 	forceExpanded: boolean;
-	onTogglePlace: (id: number) => void;
-	onToggleFolder: (id: number) => void;
+	onTogglePlace: (key: string) => void;
+	onToggleFolder: (key: string) => void;
 };
 
 function PlaceTreeItem({
 	node,
 	depth,
 	selected,
-	collapsed,
+	expandedFolders,
 	forceExpanded,
 	onTogglePlace,
 	onToggleFolder,
 }: PlaceTreeItemProps) {
 	const { place } = node;
+	const key = storagePlaceKey(place);
+
+	const children = node.children.map((child) => (
+		<PlaceTreeItem
+			key={storagePlaceKey(child.place)}
+			node={child}
+			depth={depth + 1}
+			selected={selected}
+			expandedFolders={expandedFolders}
+			forceExpanded={forceExpanded}
+			onTogglePlace={onTogglePlace}
+			onToggleFolder={onToggleFolder}
+		/>
+	));
 
 	if (!place.isFolder) {
 		return (
-			<label
-				className="flex items-center gap-2 border-b py-2 pr-2 cursor-pointer hover:bg-slate-50"
-				style={{ paddingLeft: depth * 16 + 28 }}
-			>
-				<input
-					type="checkbox"
-					checked={!!selected[place.id]}
-					onChange={() => onTogglePlace(place.id)}
-				/>
-				<span>{place.name}</span>
-			</label>
+			<div>
+				<label
+					className="flex items-center gap-2 border-b py-2 pr-2 cursor-pointer hover:bg-slate-50"
+					style={{ paddingLeft: depth * 16 + 28 }}
+				>
+					<input
+						type="checkbox"
+						checked={!!selected[key]}
+						onChange={() => onTogglePlace(key)}
+					/>
+					<span>{place.name}</span>
+				</label>
+				{children}
+			</div>
 		);
 	}
 
-	const expanded = forceExpanded || !collapsed[place.id];
+	const expanded = forceExpanded || !!expandedFolders[key];
 
 	return (
 		<div>
@@ -229,7 +305,7 @@ function PlaceTreeItem({
 			>
 				<button
 					className="p-1 rounded hover:bg-slate-100"
-					onClick={() => onToggleFolder(place.id)}
+					onClick={() => onToggleFolder(key)}
 					aria-label={expanded ? "Згорнути" : "Розгорнути"}
 				>
 					{expanded ? (
@@ -241,34 +317,114 @@ function PlaceTreeItem({
 				<Folder className="size-4 text-gray-600" />
 				<span className="font-medium">{place.name}</span>
 			</div>
-			{expanded
-				? node.children.map((child) => (
-						<PlaceTreeItem
-							key={child.place.id}
-							node={child}
-							depth={depth + 1}
-							selected={selected}
-							collapsed={collapsed}
-							forceExpanded={forceExpanded}
-							onTogglePlace={onTogglePlace}
-							onToggleFolder={onToggleFolder}
-						/>
-					))
-				: null}
+			{expanded ? children : null}
 		</div>
 	);
 }
 
-function StoragePlaceLabel({ place }: { place: StoragePlace }) {
-	return (
-		<div className="block break-inside-avoid w-full">
-			<div className="m-px border-2 border-gray-400 flex items-center gap-3 p-1">
-				<QRCode value={`0_${place.id}`} size={58} />
-				<div className="flex-1 text-center">
-					<div className="text-2xl font-bold leading-tight break-words">
-						{place.name}
-					</div>
+const CM_TO_PX = 96 / 2.54;
+// The same width as the border-2 class of the label
+const LABEL_BORDER_CM = 2 / CM_TO_PX;
+const LABEL_PADDING_CM = 0.09;
+const LABEL_GAP_CM = 0.1;
+const MIN_FONT_CM = 0.15;
+
+// Largest font size in cm at which the name fits into the given number of
+// lines of the given width
+function fontSizeFor(
+	name: string,
+	widthCm: number,
+	lines: number,
+	maxCm: number,
+) {
+	const fitCm = (lines * widthCm) / (0.6 * name.length);
+	return Math.max(MIN_FONT_CM, Math.min(maxCm, fitCm));
+}
+
+type StoragePlaceLabelProps = {
+	place: StoragePlace;
+	codeType: LabelCodeType;
+	// Size of the printed label
+	widthCm: number;
+	heightCm: number;
+};
+
+function StoragePlaceLabel({
+	place,
+	codeType,
+	widthCm,
+	heightCm,
+}: StoragePlaceLabelProps) {
+	const code = `0_${place.id}`;
+	const innerWidth = widthCm - 2 * (LABEL_PADDING_CM + LABEL_BORDER_CM);
+	const innerHeight = heightCm - 2 * (LABEL_PADDING_CM + LABEL_BORDER_CM);
+	// cm units keep the printed label at the requested size
+	const boxStyle = {
+		width: `${widthCm}cm`,
+		height: `${heightCm}cm`,
+		padding: `${LABEL_PADDING_CM}cm`,
+		paddingBottom: `${LABEL_PADDING_CM * 1.9}cm`,
+		gap: `${LABEL_GAP_CM}cm`,
+	};
+	const nameClassName =
+		"flex min-w-0 items-center justify-center overflow-hidden text-center font-bold leading-tight break-all";
+
+	const skipNameParts = useStoragePlaceLabelsStore(
+		(state) => state.skipNameParts,
+	);
+
+	const text = place.name.replace(skipNameParts, "");
+
+	if (codeType === "qr") {
+		// The code is square and as tall as the label, unless the label is too narrow for a name next to it
+		const side = Math.min(innerHeight, innerWidth / 2);
+		// The name may use two lines next to the code
+		const fontSize = fontSizeFor(
+			text,
+			innerWidth - side - LABEL_GAP_CM,
+			2,
+			innerHeight * 0.42,
+		);
+		return (
+			<div
+				className="flex border-2 border-black break-inside-avoid"
+				style={boxStyle}
+			>
+				<div
+					className="flex shrink-0 self-center"
+					style={{ width: `${side}cm`, height: `${side}cm` }}
+				>
+					<QRCode value={code} size={Math.round(side * CM_TO_PX)} />
 				</div>
+				<div className={nameClassName} style={{ fontSize: `${fontSize}cm` }}>
+					{text}
+				</div>
+			</div>
+		);
+	}
+
+	// A linear barcode needs the whole width of the label to stay scannable,
+	// so the name goes below it
+	const codeHeight = innerHeight * 0.52;
+	return (
+		<div
+			className="flex flex-col border-2 border-black break-inside-avoid"
+			style={boxStyle}
+		>
+			<div className="flex shrink-0" style={{ height: `${codeHeight}cm` }}>
+				<Code128Barcode
+					value={code}
+					width={innerWidth * CM_TO_PX}
+					height={codeHeight * CM_TO_PX}
+				/>
+			</div>
+			<div
+				className={`${nameClassName} flex-1 leading-none`}
+				style={{
+					fontSize: `${fontSizeFor(text, innerWidth, 1, innerHeight * 0.46)}cm`,
+				}}
+			>
+				{text}
 			</div>
 		</div>
 	);
