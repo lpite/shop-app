@@ -174,16 +174,34 @@ export default function ReceivingPage() {
 				}}
 			/>
 
-			{rows.map((row) => (
-				<ProductCard
-					key={row.line}
-					row={row}
-					catalogProduct={catalogById.get(row.productId)}
-					status={statuses[row.line]?.state ?? "pending"}
-					correction={statuses[row.line]}
-					highlighted={lastScannedProductIds.includes(row.productId)}
-				/>
-			))}
+			{/* Done rows sink to the bottom so the card the user just tapped
+			    moves away from under their finger instead of jumping to the top
+			    of the list (which dragged the viewport up with it). */}
+			{[...rows]
+				.sort((a, b) => {
+					const statusA = statuses[a.line]?.state ?? "pending";
+					const statusB = statuses[b.line]?.state ?? "pending";
+
+					if (statusA === "done" && statusB !== "done") {
+						return 1;
+					}
+
+					if (statusB === "done" && statusA !== "done") {
+						return -1;
+					}
+
+					return 0;
+				})
+				.map((row) => (
+					<ProductCard
+						key={row.line}
+						row={row}
+						catalogProduct={catalogById.get(row.productId)}
+						status={statuses[row.line]?.state ?? "pending"}
+						correction={statuses[row.line]}
+						highlighted={lastScannedProductIds.includes(row.productId)}
+					/>
+				))}
 
 			{rows.length === 0 && (
 				<div className="rounded-3xl bg-white p-4 text-sm text-slate-600 shadow-sm">
@@ -632,7 +650,7 @@ function FinalSummary({
 						: ` (${entry.actualStock - stockBefore > 0 ? "+" : ""}${entry.actualStock - stockBefore})`;
 				parts.push(`наявність ${before}→${entry.actualStock}${diffText}`);
 			}
-			return `№${row.line} ${product?.name ?? row.productId}: ${parts.join("; ")}`;
+			return `№${row.line} ${row.productId} ${product?.name ?? row.productId}: ${parts.join("; ")}`;
 		});
 		const text =
 			flagged.length > 0
@@ -663,7 +681,7 @@ function FinalSummary({
 	return (
 		<div
 			className={`rounded-3xl p-4 shadow-sm ${
-				flagged.length > 0 ? "bg-amber-100" : "bg-green-100"
+				flagged.length > 0 ? "bg-amber-300" : "bg-green-300"
 			}`}
 		>
 			<span className="text-lg font-medium">
