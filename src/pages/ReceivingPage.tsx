@@ -124,7 +124,7 @@ export default function ReceivingPage() {
 					progress={progressText}
 					documentDate={new Date(localDocument.date).toLocaleString("uk-UA")}
 					secondary={{
-						label: "← Назад до перевірки",
+						label: "Назад до перевірки",
 						onClick: () => goToStep("check"),
 					}}
 				/>
@@ -141,7 +141,7 @@ export default function ReceivingPage() {
 						onClick={() => goToStep("check")}
 						className="w-full rounded-full bg-secondary py-4 font-medium text-secondary-text hover:bg-secondary-hover active:bg-secondary-active"
 					>
-						← Продовжити перевірку
+						Продовжити перевірку
 					</button>
 				</nav>
 				<QuantityChangePopup />
@@ -156,7 +156,7 @@ export default function ReceivingPage() {
 				progress={progressText}
 				documentDate={new Date(localDocument.date).toLocaleString("uk-UA")}
 				secondary={{
-					label: "← Змінити документ",
+					label: "Змінити документ",
 					onClick: () => {
 						if (
 							confirm("Повернутися до вибору документа? Прогрес збережено.")
@@ -191,7 +191,9 @@ export default function ReceivingPage() {
 				</div>
 			)}
 
-			<nav className="fixed bottom-0 left-0 z-10 w-full bg-white p-3 shadow-lg">
+			<nav
+				className={`fixed ${isComplete ? "bottom-0" : "-bottom-full"}  left-0 z-10 w-full bg-white p-3 shadow-lg`}
+			>
 				<button
 					onClick={() => {
 						globalThis.scrollTo?.({ top: 0 });
@@ -199,7 +201,7 @@ export default function ReceivingPage() {
 					}}
 					className="w-full rounded-full bg-primary py-4 font-medium text-primary-text hover:bg-primary-hover active:bg-primary-active"
 				>
-					Перегляд та збереження →
+					Перегляд та збереження
 				</button>
 			</nav>
 
@@ -453,9 +455,9 @@ function ProductCard({
 			id={`recv-${row.line}`}
 			className={`flex flex-col gap-3 rounded-3xl p-4 shadow-sm ${
 				status === "done"
-					? "select-none bg-green-100"
+					? "select-none bg-green-300"
 					: hasIssue
-						? "bg-amber-100"
+						? "bg-amber-200"
 						: "bg-white"
 			} ${highlighted ? "!bg-secondary" : ""}`}
 		>
