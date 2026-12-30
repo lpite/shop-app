@@ -15,6 +15,10 @@ import QRCode from "react-qr-code";
 // How many products are drawn in the list and taken by "Обрати всі"
 const VISIBLE_LIMIT = 300;
 
+// Label size used by every page that prints product tags.
+export const PRODUCT_LABEL_WIDTH_CM = 5.2;
+export const PRODUCT_LABEL_HEIGHT_CM = 2.1;
+
 export default function ProductLabelsPage() {
 	const { data: products, isLoading } = useSWR("app/product", () =>
 		fetcher<Product[]>({
@@ -23,8 +27,8 @@ export default function ProductLabelsPage() {
 		}),
 	);
 	const codeType = useProductLabelsStore((state) => state.codeType);
-	const widthCm = 5.2;
-	const heightCm = 2.1;
+	const widthCm = PRODUCT_LABEL_WIDTH_CM;
+	const heightCm = PRODUCT_LABEL_HEIGHT_CM;
 	const setCodeType = useProductLabelsStore((state) => state.setCodeType);
 	const skipNameParts = useProductLabelsStore((state) => state.skipNameParts);
 	const setSkipNameParts = useProductLabelsStore(
@@ -213,7 +217,7 @@ type ProductLabelProps = {
 };
 
 // Unlike place labels, product labels print without a border
-function ProductLabel({
+export function ProductLabel({
 	code,
 	text,
 	codeType,

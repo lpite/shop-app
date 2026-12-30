@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { barcodeApi } from "../api/barcode";
 import {
@@ -17,6 +17,12 @@ import {
 	type ReceivingPopupType,
 	type ReceivingRowStatus,
 } from "../stores/receiving-store";
+import { useProductLabelsStore } from "../stores/product-labels-store";
+import {
+	ProductLabel,
+	PRODUCT_LABEL_HEIGHT_CM,
+	PRODUCT_LABEL_WIDTH_CM,
+} from "./ProductLabels";
 import { Spinner } from "../components/spinner";
 
 export default function ReceivingPage() {
@@ -104,6 +110,30 @@ export default function ReceivingPage() {
 		},
 	});
 
+	// Print-tags flow: the user first picks the tag count in a dialog, then a
+	// print-only layer with the tags replaces the page in print output.
+	const [tagPrintRequest, setTagPrintRequest] = useState<{
+		searchCode: string;
+		defaultCount: number;
+	} | null>(null);
+	const [printJob, setPrintJob] = useState<{
+		code: string;
+		text: string;
+		count: number;
+	} | null>(null);
+	const skipNameParts = useProductLabelsStore((state) => state.skipNameParts);
+
+	// The layer is committed to the DOM before this effect runs, so opening the
+	// browser print dialog right here always has the tags rendered. The job is
+	// dropped once the dialog is dismissed.
+	useEffect(() => {
+		if (!printJob) return;
+		const stopPrinting = () => setPrintJob(null);
+		globalThis.addEventListener("afterprint", stopPrinting);
+		globalThis.print();
+		return () => globalThis.removeEventListener("afterprint", stopPrinting);
+	}, [printJob]);
+
 	if (step === "select" || !localDocument) {
 		return (
 			<DocumentSelectStep
@@ -150,81 +180,108 @@ export default function ReceivingPage() {
 	}
 
 	return (
-		<main className="mx-auto flex w-full max-w-[1300px] flex-col gap-3 p-2 pb-24">
-			<DocumentStepHeader
-				stepLabel="Приймання — Крок 2/3"
-				progress={progressText}
-				documentDate={new Date(localDocument.date).toLocaleString("uk-UA")}
-				secondary={{
-					label: "Змінити документ",
-					onClick: () => {
-						if (
-							confirm("Повернутися до вибору документа? Прогрес збережено.")
-						) {
-							goToStep("select");
-						}
-					},
-				}}
-				reset={{
-					onClick: () => {
-						if (confirm("Скинути прогрес по документу?")) {
-							resetDocument(localDocument.id);
-						}
-					},
-				}}
-			/>
-
-			{/* Done rows sink to the bottom so the card the user just tapped
-			    moves away from under their finger instead of jumping to the top
-			    of the list (which dragged the viewport up with it). */}
-			{[...rows]
-				.sort((a, b) => {
-					const statusA = statuses[a.line]?.state ?? "pending";
-					const statusB = statuses[b.line]?.state ?? "pending";
-
-					if (statusA === "done" && statusB !== "done") {
-						return 1;
-					}
-
-					if (statusB === "done" && statusA !== "done") {
-						return -1;
-					}
-
-					return 0;
-				})
-				.map((row) => (
-					<ProductCard
-						key={row.line}
-						row={row}
-						catalogProduct={catalogById.get(row.productId)}
-						status={statuses[row.line]?.state ?? "pending"}
-						correction={statuses[row.line]}
-						highlighted={lastScannedProductIds.includes(row.productId)}
-					/>
-				))}
-
-			{rows.length === 0 && (
-				<div className="rounded-3xl bg-white p-4 text-sm text-slate-600 shadow-sm">
-					Документ не містить товарів
-				</div>
-			)}
-
-			<nav
-				className={`fixed ${isComplete ? "bottom-0" : "-bottom-full"}  left-0 z-10 w-full bg-white p-3 shadow-lg`}
+		<>
+			{/* While a print job is active the page is hidden on print and only
+			    the tags layer below is printed. */}
+			<main
+				className={`mx-auto flex w-full max-w-[1300px] flex-col gap-3 p-2 pb-24 ${printJob ? "print:hidden" : ""
+					}`}
 			>
-				<button
-					onClick={() => {
-						globalThis.scrollTo?.({ top: 0 });
-						goToStep("review");
+				<DocumentStepHeader
+					stepLabel="Приймання — Крок 2/3"
+					progress={progressText}
+					documentDate={new Date(localDocument.date).toLocaleString("uk-UA")}
+					secondary={{
+						label: "Змінити документ",
+						onClick: () => {
+							if (
+								confirm("Повернутися до вибору документа? Прогрес збережено.")
+							) {
+								goToStep("select");
+							}
+						},
 					}}
-					className="w-full rounded-full bg-primary py-4 font-medium text-primary-text hover:bg-primary-hover active:bg-primary-active"
-				>
-					Перегляд та збереження
-				</button>
-			</nav>
+					reset={{
+						onClick: () => {
+							if (confirm("Скинути прогрес по документу?")) {
+								resetDocument(localDocument.id);
+							}
+						},
+					}}
+				/>
 
-			<QuantityChangePopup />
-		</main>
+				{/* Done rows sink to the bottom so the card the user just tapped
+				    moves away from under their finger instead of jumping to the top
+				    of the list (which dragged the viewport up with it). */}
+				{[...rows]
+					.sort((a, b) => {
+						const statusA = statuses[a.line]?.state ?? "pending";
+						const statusB = statuses[b.line]?.state ?? "pending";
+
+						if (statusA === "done" && statusB !== "done") {
+							return 1;
+						}
+
+						if (statusB === "done" && statusA !== "done") {
+							return -1;
+						}
+
+						return 0;
+					})
+					.map((row) => (
+						<ProductCard
+							key={row.line}
+							row={row}
+							catalogProduct={catalogById.get(row.productId)}
+							status={statuses[row.line]?.state ?? "pending"}
+							correction={statuses[row.line]}
+							highlighted={lastScannedProductIds.includes(row.productId)}
+							onPrintTags={(searchCode, defaultCount) =>
+								setTagPrintRequest({ searchCode, defaultCount })
+							}
+						/>
+					))}
+
+				{rows.length === 0 && (
+					<div className="rounded-3xl bg-white p-4 text-sm text-slate-600 shadow-sm">
+						Документ не містить товарів
+					</div>
+				)}
+
+				<nav
+					className={`fixed ${isComplete ? "bottom-0" : "-bottom-full"}  left-0 z-10 w-full bg-white p-3 shadow-lg`}
+				>
+					<button
+						onClick={() => {
+							globalThis.scrollTo?.({ top: 0 });
+							goToStep("review");
+						}}
+						className="w-full rounded-full bg-primary py-4 font-medium text-primary-text hover:bg-primary-hover active:bg-primary-active"
+					>
+						Перегляд та збереження
+					</button>
+				</nav>
+
+				<QuantityChangePopup />
+			</main>
+
+			{tagPrintRequest && (
+				<TagPrintDialog
+					request={tagPrintRequest}
+					onClose={() => setTagPrintRequest(null)}
+					onConfirm={(count) => {
+						setPrintJob({
+							// Same code format as on the product labels page.
+							code: `1_${tagPrintRequest.searchCode}`,
+							text: tagPrintRequest.searchCode.replace(skipNameParts, ""),
+							count,
+						});
+						setTagPrintRequest(null);
+					}}
+				/>
+			)}
+			{printJob && <TagPrintLayer job={printJob} />}
+		</>
 	);
 }
 
@@ -432,6 +489,7 @@ type ProductCardProps = {
 	status: "pending" | "done" | "income_issue" | "stock_issue" | "both_issues";
 	correction?: { actualIncome?: number; actualStock?: number };
 	highlighted: boolean;
+	onPrintTags: (searchCode: string, defaultCount: number) => void;
 };
 
 function ProductCard({
@@ -440,6 +498,7 @@ function ProductCard({
 	status,
 	correction,
 	highlighted,
+	onPrintTags,
 }: ProductCardProps) {
 	const { selectedDocumentId, markDone, reopenRow, openPopup } =
 		useReceivingStore();
@@ -573,24 +632,39 @@ function ProductCard({
 				>
 					Проблема наявність
 				</button>
-				<button
-					className={`mt-4 w-full rounded-full py-3 font-medium ${
-						isDone
-							? "bg-secondary text-secondary-text hover:bg-secondary-hover active:bg-secondary-active"
-							: "bg-primary text-primary-text hover:bg-primary-hover active:bg-primary-active"
-					}`}
-					onClick={() => {
-						if (isDone) {
-							if (confirm("Повернути рядок в роботу?")) {
-								reopenRow(selectedDocumentId, row.line);
+				<div className="flex w-full items-center gap-2">
+					<button
+						className={`mt-4 flex-1 rounded-full py-3 font-medium ${
+							isDone
+								? "bg-secondary text-secondary-text hover:bg-secondary-hover active:bg-secondary-active"
+								: "bg-primary text-primary-text hover:bg-primary-hover active:bg-primary-active"
+						}`}
+						onClick={() => {
+							if (isDone) {
+								if (confirm("Повернути рядок в роботу?")) {
+									reopenRow(selectedDocumentId, row.line);
+								}
+								return;
 							}
-							return;
+							markDone(selectedDocumentId, row.line);
+						}}
+					>
+						{isDone ? "Повернути в роботу" : "Все ок"}
+					</button>
+					<button
+						className="mt-4 flex items-center justify-center rounded-full border border-slate-300 px-5 py-3 hover:bg-slate-100 disabled:opacity-40"
+						disabled={!catalogProduct?.searchCode}
+						title="Друк міток товару"
+						onClick={() =>
+							onPrintTags(
+								catalogProduct?.searchCode ?? "",
+								correction?.actualIncome ?? row.quantity,
+							)
 						}
-						markDone(selectedDocumentId, row.line);
-					}}
-				>
-					{isDone ? "Повернути в роботу" : "Все ок"}
-				</button>
+					>
+						<Printer className="size-5" />
+					</button>
+				</div>
 			</div>
 		</div>
 	);
@@ -832,5 +906,105 @@ function QuantityChangePopup() {
 				</Dialog.Content>
 			</Dialog.Portal>
 		</Dialog.Root>
+	);
+}
+
+// Asks how many tags to print before opening the browser print dialog.
+// The count defaults to the income quantity of the product.
+function TagPrintDialog({
+	request,
+	onClose,
+	onConfirm,
+}: {
+	request: { searchCode: string; defaultCount: number };
+	onClose: () => void;
+	onConfirm: (count: number) => void;
+}) {
+	const [count, setCount] = useState<number | "">(request.defaultCount);
+
+	const isValid =
+		typeof count === "number" &&
+		Number.isInteger(count) &&
+		count > 0 &&
+		count <= 1000;
+
+	return (
+		<Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+			<Dialog.Portal>
+				<Dialog.Overlay className="fixed inset-0 z-50 bg-black bg-opacity-50" />
+				<Dialog.Content className="fixed start-1/2 top-1/2 z-50 flex w-11/12 max-w-md -translate-x-1/2 -translate-y-1/2 flex-col rounded-[28px] bg-white p-4 shadow-2xl">
+					<Dialog.Title className="text-xl font-medium">
+						Друк міток товару
+					</Dialog.Title>
+					<Dialog.Description className="mt-1 text-sm text-slate-600">
+						{request.searchCode}
+					</Dialog.Description>
+					<div className="mt-3 flex flex-col gap-1">
+						<span className="text-sm text-slate-600">Кількість міток</span>
+						<input
+							type="number"
+							min={1}
+							inputMode="numeric"
+							value={count}
+							onChange={(e) => {
+								const raw = e.target.value;
+								if (raw === "") {
+									setCount("");
+									return;
+								}
+								setCount(Number(raw));
+							}}
+							className="rounded-2xl border-2 border-slate-200 p-3 text-4xl font-medium focus:border-primary focus:outline-none"
+						/>
+					</div>
+					<div className="mt-4 flex w-full gap-3">
+						<button
+							onClick={onClose}
+							className="flex-1 rounded-full border border-slate-300 py-3 font-medium hover:bg-slate-100"
+						>
+							Скасувати
+						</button>
+						<button
+							onClick={() => isValid && onConfirm(count as number)}
+							disabled={!isValid}
+							className="flex-1 rounded-full bg-primary py-3 font-medium text-primary-text hover:bg-primary-hover active:bg-primary-active disabled:bg-primary-disabled disabled:text-primary-disabledText"
+						>
+							Друк
+						</button>
+					</div>
+				</Dialog.Content>
+			</Dialog.Portal>
+		</Dialog.Root>
+	);
+}
+
+// Print-only layer: invisible on screen, but in print output it replaces the
+// whole page (the page itself gets print:hidden while a job is active).
+function TagPrintLayer({
+	job,
+}: {
+	job: { code: string; text: string; count: number };
+}) {
+	const codeType = useProductLabelsStore((state) => state.codeType);
+	return (
+		<div className="fixed inset-0 z-50 hidden bg-white print:block">
+			<div
+				className="grid gap-0.5 justify-items-start print:gap-0"
+				style={{
+					gridTemplateColumns: `repeat(auto-fill, ${PRODUCT_LABEL_WIDTH_CM}cm)`,
+				}}
+			>
+				{Array.from({ length: job.count }, (_, index) => (
+					<ProductLabel
+						key={index}
+						code={job.code}
+						text={job.text}
+						codeType={codeType}
+						widthCm={PRODUCT_LABEL_WIDTH_CM}
+						heightCm={PRODUCT_LABEL_HEIGHT_CM}
+					/>
+				))}
+			</div>
+		</div>
 	);
 }
