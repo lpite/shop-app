@@ -81,7 +81,7 @@ export default function StoragePlaceLabelsPage() {
 	}
 
 	return (
-		<main className="flex h-full flex-col overflow-hidden print:h-auto print:overflow-visible print:p-3">
+		<main className="flex h-full flex-col overflow-hidden print:h-auto print:overflow-visible">
 			<div className="print:hidden sticky top-0 z-10 bg-white border-b-2 p-2 flex flex-wrap items-center gap-2">
 				<label className="flex items-center gap-2 border-2 rounded-lg px-2 h-9">
 					<Search className="size-4 text-gray-500" />
@@ -178,14 +178,14 @@ export default function StoragePlaceLabelsPage() {
 					))}
 				</section>
 
-				<section className="grow overflow-auto p-2 print:overflow-visible">
+				<section className="grow overflow-auto p-2 print:overflow-visible print:p-0">
 					{!selectedPlaces.length ? (
 						<div className="print:hidden h-64 flex items-center justify-center text-gray-400 text-xl text-center px-4">
 							Оберіть місця для друку міток
 						</div>
 					) : null}
 					<div
-						className="grid gap-0.5 justify-items-start"
+						className="grid gap-0.5 justify-items-start print:gap-0"
 						style={{ gridTemplateColumns: `repeat(auto-fill, ${widthCm}cm)` }}
 					>
 						{selectedPlaces.map((place) => (
