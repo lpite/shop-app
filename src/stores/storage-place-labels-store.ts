@@ -5,7 +5,6 @@ export type LabelCodeType = "qr" | "barcode";
 
 export const MIN_LABEL_CM = 1;
 export const MAX_LABEL_CM = 30;
-export const MAX_SKIPPED_NAME_PARTS = 20;
 
 function clamp(value: number, min: number, max: number) {
 	return Math.min(max, Math.max(min, value));
@@ -29,7 +28,7 @@ export const useStoragePlaceLabelsStore = create<StoragePlaceLabelsStore>()(
 			codeType: "qr",
 			widthCm: 6,
 			heightCm: 2,
-			skipNameParts: 0,
+			skipNameParts: "",
 			setCodeType: (value) => set({ codeType: value }),
 			setWidthCm: (value) =>
 				set({ widthCm: clamp(value, MIN_LABEL_CM, MAX_LABEL_CM) }),

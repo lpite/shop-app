@@ -1,5 +1,6 @@
 import {
 	ArrowRightLeft,
+	Barcode,
 	House,
 	MapPin,
 	Package,
@@ -51,6 +52,12 @@ const items = [
 		icon: MapPin,
 		title: "Мітки комірок",
 		accent: "bg-rose-100 text-rose-700",
+	},
+	{
+		to: "/product-labels",
+		icon: Barcode,
+		title: "Мітки товарів",
+		accent: "bg-teal-100 text-teal-700",
 	},
 ];
 
